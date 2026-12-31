@@ -26,6 +26,15 @@ Estimates use elapsed time between readings and exclude gaps over three minutes.
 
 ## Alerts
 
+### Cloudflare Email Sending
+
+1. Enable Email Sending for the sender domain in Cloudflare. On Workers Free, verify the destination address in the same account. Create an API token with Email Sending Edit permission.
+2. In Dockhand set `SMTP_ENABLED=true`, `SMTP_PASSWORD` to the raw Cloudflare API token and `SMTP_FROM_ADDRESS` to the sender (default `grafana@marois.app`). Redeploy Grafana. It uses implicit TLS to `smtp.mx.cloudflare.net:465` with username `api_token`.
+3. In Grafana under Alerting → Notification configuration → Contact points, add an Email contact point with the recipient address. Test and save it.
+4. Under Notification policies, add a child policy matching `system=enphase` and select that contact point. Save the policy.
+
+### Alert rules
+
 In Grafana, check Alerting → Alert rules → Enphase. Five rules check for five minutes without samples, missing household measurements, stale or absent inverter reports during production, output below 70% of the median for 45 minutes and token expiry within 30 days when available. A sampling outage can also indicate a collector failure. Set a contact point and notification policy matching `system=enphase` for external delivery. No recipient is provisioned.
 
 Run `python generate_dashboards.py` after changing the generator. Commit the generated JSON files together with the source. Run `python -m unittest -v` for offline tests. On the Docker host with the updated collector running, `python3 test_dashboards.py --sql` runs the dashboard and alert queries read-only as viewer over the last two hours.

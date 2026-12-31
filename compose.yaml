@@ -60,6 +60,12 @@ services:
         condition: service_completed_successfully
     environment:
       GF_SERVER_ROOT_URL: ${GF_SERVER_ROOT_URL}
+      GF_SMTP_ENABLED: "${SMTP_ENABLED:-false}"
+      GF_SMTP_HOST: smtp.mx.cloudflare.net:465
+      GF_SMTP_USER: api_token
+      GF_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      GF_SMTP_FROM_ADDRESS: ${SMTP_FROM_ADDRESS:-grafana@marois.app}
+      GF_SMTP_FROM_NAME: Enphase Solar
       GF_SECURITY_ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD}
       VIEW_PASSWORD: ${VIEW_PASSWORD}
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/solar/dashboard.json
