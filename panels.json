@@ -1,0 +1,1008 @@
+{
+  "uid": "solar-panels",
+  "title": "Enphase · Panels",
+  "schemaVersion": 39,
+  "timezone": "Europe/Paris",
+  "refresh": "1m",
+  "tags": [
+    "enphase"
+  ],
+  "time": {
+    "from": "now/d",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "P01 · live",
+      "description": "Power as % of median across fresh peers. Comparison pauses below 240 W site or 30 W median. Reports expire after 30 minutes.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT now() AS \"time\",\n             coalesce(performance,-1)::float8 AS value,\n             serial || ' · ' || CASE WHEN watts IS NULL THEN 'missing'\n             WHEN NOT fresh THEN 'stale' ELSE round(watts)::text || ' W' END AS metric\n             FROM solar_live WHERE slot=1",
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "backgroundDisplayMode": "gradient"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "dark-blue"
+              },
+              {
+                "value": 0,
+                "color": "red"
+              },
+              {
+                "value": 70,
+                "color": "orange"
+              },
+              {
+                "value": 85,
+                "color": "green"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "—",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "P02 · live",
+      "description": "Power as % of median across fresh peers. Comparison pauses below 240 W site or 30 W median. Reports expire after 30 minutes.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT now() AS \"time\",\n             coalesce(performance,-1)::float8 AS value,\n             serial || ' · ' || CASE WHEN watts IS NULL THEN 'missing'\n             WHEN NOT fresh THEN 'stale' ELSE round(watts)::text || ' W' END AS metric\n             FROM solar_live WHERE slot=2",
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "backgroundDisplayMode": "gradient"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "dark-blue"
+              },
+              {
+                "value": 0,
+                "color": "red"
+              },
+              {
+                "value": 70,
+                "color": "orange"
+              },
+              {
+                "value": 85,
+                "color": "green"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "—",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "P03 · live",
+      "description": "Power as % of median across fresh peers. Comparison pauses below 240 W site or 30 W median. Reports expire after 30 minutes.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT now() AS \"time\",\n             coalesce(performance,-1)::float8 AS value,\n             serial || ' · ' || CASE WHEN watts IS NULL THEN 'missing'\n             WHEN NOT fresh THEN 'stale' ELSE round(watts)::text || ' W' END AS metric\n             FROM solar_live WHERE slot=3",
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "backgroundDisplayMode": "gradient"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "dark-blue"
+              },
+              {
+                "value": 0,
+                "color": "red"
+              },
+              {
+                "value": 70,
+                "color": "orange"
+              },
+              {
+                "value": 85,
+                "color": "green"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "—",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "P04 · live",
+      "description": "Power as % of median across fresh peers. Comparison pauses below 240 W site or 30 W median. Reports expire after 30 minutes.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT now() AS \"time\",\n             coalesce(performance,-1)::float8 AS value,\n             serial || ' · ' || CASE WHEN watts IS NULL THEN 'missing'\n             WHEN NOT fresh THEN 'stale' ELSE round(watts)::text || ' W' END AS metric\n             FROM solar_live WHERE slot=4",
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "backgroundDisplayMode": "gradient"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "dark-blue"
+              },
+              {
+                "value": 0,
+                "color": "red"
+              },
+              {
+                "value": 70,
+                "color": "orange"
+              },
+              {
+                "value": 85,
+                "color": "green"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "—",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "P05 · live",
+      "description": "Power as % of median across fresh peers. Comparison pauses below 240 W site or 30 W median. Reports expire after 30 minutes.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT now() AS \"time\",\n             coalesce(performance,-1)::float8 AS value,\n             serial || ' · ' || CASE WHEN watts IS NULL THEN 'missing'\n             WHEN NOT fresh THEN 'stale' ELSE round(watts)::text || ' W' END AS metric\n             FROM solar_live WHERE slot=5",
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "backgroundDisplayMode": "gradient"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "dark-blue"
+              },
+              {
+                "value": 0,
+                "color": "red"
+              },
+              {
+                "value": 70,
+                "color": "orange"
+              },
+              {
+                "value": 85,
+                "color": "green"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "—",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "P06 · live",
+      "description": "Power as % of median across fresh peers. Comparison pauses below 240 W site or 30 W median. Reports expire after 30 minutes.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 5,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT now() AS \"time\",\n             coalesce(performance,-1)::float8 AS value,\n             serial || ' · ' || CASE WHEN watts IS NULL THEN 'missing'\n             WHEN NOT fresh THEN 'stale' ELSE round(watts)::text || ' W' END AS metric\n             FROM solar_live WHERE slot=6",
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "backgroundDisplayMode": "gradient"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "dark-blue"
+              },
+              {
+                "value": 0,
+                "color": "red"
+              },
+              {
+                "value": 70,
+                "color": "orange"
+              },
+              {
+                "value": 85,
+                "color": "green"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "—",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "P07 · live",
+      "description": "Power as % of median across fresh peers. Comparison pauses below 240 W site or 30 W median. Reports expire after 30 minutes.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 5,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT now() AS \"time\",\n             coalesce(performance,-1)::float8 AS value,\n             serial || ' · ' || CASE WHEN watts IS NULL THEN 'missing'\n             WHEN NOT fresh THEN 'stale' ELSE round(watts)::text || ' W' END AS metric\n             FROM solar_live WHERE slot=7",
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "backgroundDisplayMode": "gradient"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "dark-blue"
+              },
+              {
+                "value": 0,
+                "color": "red"
+              },
+              {
+                "value": 70,
+                "color": "orange"
+              },
+              {
+                "value": 85,
+                "color": "green"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "—",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "P08 · live",
+      "description": "Power as % of median across fresh peers. Comparison pauses below 240 W site or 30 W median. Reports expire after 30 minutes.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 5,
+        "w": 6,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT now() AS \"time\",\n             coalesce(performance,-1)::float8 AS value,\n             serial || ' · ' || CASE WHEN watts IS NULL THEN 'missing'\n             WHEN NOT fresh THEN 'stale' ELSE round(watts)::text || ' W' END AS metric\n             FROM solar_live WHERE slot=8",
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "backgroundDisplayMode": "gradient"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "dark-blue"
+              },
+              {
+                "value": 0,
+                "color": "red"
+              },
+              {
+                "value": 70,
+                "color": "orange"
+              },
+              {
+                "value": 85,
+                "color": "green"
+              }
+            ]
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "-1": {
+                  "text": "—",
+                  "index": 0
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Inverter reports · latest snapshot",
+      "description": "Blue tiles indicate no comparison. Missing electrical fields depend on gateway support. Raw counters are informational.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 10,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT slot AS \"Position\",serial AS \"Serial\",\n         CASE WHEN watts IS NULL THEN 'Missing' WHEN NOT fresh THEN 'Stale'\n         WHEN performance IS NULL THEN 'Low light' ELSE 'Reporting' END AS \"Status\",\n         round(watts) AS \"Last W\",round(performance) AS \"Median %\",\n         round(extract(epoch FROM now()-reported)/60,1) AS \"Age min\",\n         info->>'temperature' AS \"°C\", info->>'dc_voltage' AS \"DC V\", info->>'dc_current' AS \"DC A\",\n         info->>'ac_voltage' AS \"AC V\", info->>'ac_current' AS \"AC A\",info->>'ac_frequency' AS \"Hz\",\n         info->>'energy_today' AS \"Today (raw)\",info->>'lifetime_energy' AS \"Lifetime (raw)\"\n         FROM solar_live ORDER BY slot",
+          "format": "table"
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 1,
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Last reported power by serial",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT date_bin(greatest(interval '1 minute',$__interval_ms * interval '1 millisecond'),ts,timestamptz '2000-01-01') AS \"time\",key AS metric,\n         avg(value::float8) AS value FROM solar CROSS JOIN LATERAL jsonb_each_text(inverters)\n         WHERE $__timeFilter(ts) GROUP BY 1,2 ORDER BY 1,2",
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "decimals": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "barAlignment": 1,
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Estimated daily production by inverter",
+      "description": "Integrates last reported watts. Legacy readings lack freshness information.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "WITH readings AS (SELECT t,hours,key AS serial,value::float8 AS watts\n             FROM solar_samples($__timeFrom(),least(now(),$__timeTo())) CROSS JOIN LATERAL jsonb_each_text(inverters)\n             WHERE details IS NULL OR to_timestamp((details->key->>'last_report_date')::float8)\n                   BETWEEN t-interval '30 minutes' AND t+interval '2 minutes'),\n             totals AS (SELECT date_trunc('day',t,'Europe/Paris') AS day,serial,sum(watts*hours)/1000 AS kwh\n             FROM readings GROUP BY 1,2) SELECT day AS \"time\",serial AS metric,kwh AS value FROM totals ORDER BY 1,2",
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "decimals": 2,
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 85,
+            "showPoints": "never",
+            "barAlignment": 1,
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "timeFrom": "14d"
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Daily yield relative to median",
+      "description": "100% is the median. Different orientations, shading and missing reports can explain a low result.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "WITH readings AS (SELECT t,hours,key AS serial,value::float8 AS watts\n             FROM solar_samples($__timeFrom(),least(now(),$__timeTo())) CROSS JOIN LATERAL jsonb_each_text(inverters)\n             WHERE details IS NULL OR to_timestamp((details->key->>'last_report_date')::float8)\n                   BETWEEN t-interval '30 minutes' AND t+interval '2 minutes'),\n             totals AS (SELECT date_trunc('day',t,'Europe/Paris') AS day,serial,sum(watts*hours)/1000 AS kwh\n             FROM readings GROUP BY 1,2)  ,med AS (\n         SELECT day,percentile_cont(0.5) WITHIN GROUP (ORDER BY kwh) AS typical\n         FROM totals GROUP BY day HAVING count(*)>=4)\n         SELECT day AS \"time\",serial AS metric,100*kwh/nullif(typical,0) AS value\n         FROM totals JOIN med USING(day) ORDER BY 1,2",
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "barAlignment": 1,
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "timeFrom": "14d"
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Inverter temperatures · where available",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 36,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT date_bin(greatest(interval '1 minute',$__interval_ms * interval '1 millisecond'),ts,timestamptz '2000-01-01') AS \"time\",key AS metric,\n         avg((value->>'temperature')::float8) AS value FROM solar\n         CROSS JOIN LATERAL jsonb_each(details) WHERE $__timeFilter(ts)\n         AND value->>'temperature' IS NOT NULL GROUP BY 1,2 ORDER BY 1,2",
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "decimals": 1,
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "barAlignment": 1,
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      }
+    }
+  ],
+  "links": [
+    {
+      "type": "link",
+      "title": "Overview",
+      "url": "/d/enphase-solar",
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "Energy",
+      "url": "/d/solar-energy",
+      "targetBlank": false
+    }
+  ]
+}

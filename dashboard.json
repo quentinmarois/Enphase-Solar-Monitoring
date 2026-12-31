@@ -1,18 +1,21 @@
 {
-  "title": "Enphase Solar",
   "uid": "enphase-solar",
-  "timezone": "Europe/Paris",
+  "title": "Enphase · Overview",
   "schemaVersion": 39,
+  "timezone": "Europe/Paris",
   "refresh": "1m",
+  "tags": [
+    "enphase"
+  ],
   "time": {
-    "from": "now-24h",
+    "from": "now/d",
     "to": "now"
   },
   "panels": [
     {
       "id": 1,
-      "title": "Solar now",
       "type": "stat",
+      "title": "Solar now",
       "description": "",
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -32,36 +35,41 @@
             "uid": "solar-db"
           },
           "rawQuery": true,
-          "rawSql": "SELECT pv FROM solar WHERE ts > now() - interval '3 minutes' ORDER BY ts DESC LIMIT 1",
+          "rawSql": "SELECT pv FROM solar WHERE ts>now()-interval '3 minutes' ORDER BY ts DESC LIMIT 1",
           "format": "table"
         }
       ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "wideLayout": false
+      },
       "fieldConfig": {
         "defaults": {
           "unit": "watt",
           "decimals": 0,
-          "noValue": "Unavailable",
+          "noValue": "—",
           "color": {
             "mode": "fixed",
             "fixedColor": "green"
           }
         },
         "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "graphMode": "none"
       }
     },
     {
       "id": 2,
-      "title": "Home now",
       "type": "stat",
+      "title": "Home now",
       "description": "",
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -81,36 +89,41 @@
             "uid": "solar-db"
           },
           "rawQuery": true,
-          "rawSql": "SELECT home FROM solar WHERE ts > now() - interval '3 minutes' ORDER BY ts DESC LIMIT 1",
+          "rawSql": "SELECT home FROM solar WHERE ts>now()-interval '3 minutes' ORDER BY ts DESC LIMIT 1",
           "format": "table"
         }
       ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "wideLayout": false
+      },
       "fieldConfig": {
         "defaults": {
           "unit": "watt",
           "decimals": 0,
-          "noValue": "Unavailable",
+          "noValue": "—",
           "color": {
             "mode": "fixed",
             "fixedColor": "blue"
           }
         },
         "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "graphMode": "none"
       }
     },
     {
       "id": 3,
-      "title": "Solar used directly",
       "type": "stat",
+      "title": "Import now",
       "description": "",
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -130,36 +143,41 @@
             "uid": "solar-db"
           },
           "rawQuery": true,
-          "rawSql": "SELECT direct FROM solar WHERE ts > now() - interval '3 minutes' ORDER BY ts DESC LIMIT 1",
+          "rawSql": "SELECT CASE WHEN grid IS NOT NULL THEN greatest(0,grid) END FROM solar WHERE ts>now()-interval '3 minutes' ORDER BY ts DESC LIMIT 1",
           "format": "table"
         }
       ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "wideLayout": false
+      },
       "fieldConfig": {
         "defaults": {
           "unit": "watt",
           "decimals": 0,
-          "noValue": "Unavailable",
+          "noValue": "—",
           "color": {
             "mode": "fixed",
             "fixedColor": "orange"
           }
         },
         "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "graphMode": "none"
       }
     },
     {
       "id": 4,
-      "title": "Grid • + import / − export",
       "type": "stat",
+      "title": "Export now",
       "description": "",
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -179,37 +197,42 @@
             "uid": "solar-db"
           },
           "rawQuery": true,
-          "rawSql": "SELECT grid FROM solar WHERE ts > now() - interval '3 minutes' ORDER BY ts DESC LIMIT 1",
+          "rawSql": "SELECT CASE WHEN grid IS NOT NULL THEN greatest(0,-grid) END FROM solar WHERE ts>now()-interval '3 minutes' ORDER BY ts DESC LIMIT 1",
           "format": "table"
         }
       ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "wideLayout": false
+      },
       "fieldConfig": {
         "defaults": {
           "unit": "watt",
           "decimals": 0,
-          "noValue": "Unavailable",
+          "noValue": "—",
           "color": {
             "mode": "fixed",
             "fixedColor": "purple"
           }
         },
         "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "values": false
-        },
-        "graphMode": "none"
       }
     },
     {
       "id": 5,
-      "title": "Power balance",
-      "type": "timeseries",
-      "description": "",
+      "type": "stat",
+      "title": "Live power flows",
+      "description": "Live cards expire after three minutes.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -218,7 +241,7 @@
         "x": 0,
         "y": 4,
         "w": 24,
-        "h": 9
+        "h": 4
       },
       "targets": [
         {
@@ -228,109 +251,97 @@
             "uid": "solar-db"
           },
           "rawQuery": true,
-          "rawSql": "SELECT date_bin(greatest(interval '1 minute', $__interval_ms * interval '1 millisecond'),ts,timestamptz '2000-01-01') AS \"time\", avg(pv) AS \"Solar\", avg(home) AS \"Home\", avg(direct) AS \"Direct use\", avg(grid) AS \"Grid\" FROM solar WHERE $__timeFilter(ts) GROUP BY 1 ORDER BY 1",
-          "format": "time_series"
+          "rawSql": "SELECT direct AS \"Solar → home\", CASE WHEN grid IS NOT NULL THEN greatest(0,grid) END AS \"Grid → home\",\n          CASE WHEN grid IS NOT NULL THEN greatest(0,-grid) END AS \"Solar → grid\"  FROM solar WHERE ts>now()-interval '3 minutes' ORDER BY ts DESC LIMIT 1",
+          "format": "table"
         }
       ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "orientation": "horizontal",
+        "backgroundDisplayMode": "gradient"
+      },
       "fieldConfig": {
         "defaults": {
           "unit": "watt",
           "decimals": 0,
-          "noValue": "Unavailable",
+          "noValue": "—",
           "color": {
             "mode": "palette-classic"
-          },
-          "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 12,
-            "lineWidth": 2,
-            "showPoints": "never",
-            "barAlignment": 1
           }
         },
-        "overrides": []
-      },
-      "options": {
-        "tooltip": {
-          "mode": "multi"
-        },
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom"
-        }
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Solar → home"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "teal"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Grid → home"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Solar → grid"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
       }
     },
     {
       "id": 6,
-      "title": "Daily production • last 30 days",
       "type": "timeseries",
-      "description": "Observed lifetime counter range per Paris day. Partial days and counter resets can affect totals.",
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "solar-db"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 13,
-        "w": 12,
-        "h": 9
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "grafana-postgresql-datasource",
-            "uid": "solar-db"
-          },
-          "rawQuery": true,
-          "rawSql": "SELECT date_trunc('day', ts, 'Europe/Paris') AS \"time\", (max(lifetime_wh)-min(lifetime_wh))/1000 AS \"Solar\" FROM solar WHERE ts >= date_trunc('day',now(),'Europe/Paris') - interval '29 days' AND lifetime_wh IS NOT NULL GROUP BY 1 HAVING count(*) > 1 ORDER BY 1",
-          "format": "time_series"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "kwatth",
-          "decimals": 2,
-          "noValue": "Unavailable",
-          "color": {
-            "mode": "palette-classic"
-          },
-          "custom": {
-            "drawStyle": "bars",
-            "fillOpacity": 80,
-            "lineWidth": 2,
-            "showPoints": "never",
-            "barAlignment": 1
-          }
-        },
-        "overrides": []
-      },
-      "options": {
-        "tooltip": {
-          "mode": "multi"
-        },
-        "legend": {
-          "showLegend": true,
-          "displayMode": "list",
-          "placement": "bottom"
-        }
-      },
-      "timeFrom": "30d"
-    },
-    {
-      "id": 7,
-      "title": "Microinverters • last reported power",
-      "type": "timeseries",
+      "title": "Power balance · selected range",
       "description": "",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
       },
       "gridPos": {
-        "x": 12,
-        "y": 13,
-        "w": 12,
+        "x": 0,
+        "y": 8,
+        "w": 15,
         "h": 9
       },
       "targets": [
@@ -341,38 +352,573 @@
             "uid": "solar-db"
           },
           "rawQuery": true,
-          "rawSql": "SELECT date_bin(greatest(interval '1 minute', $__interval_ms * interval '1 millisecond'),ts,timestamptz '2000-01-01') AS \"time\", key AS metric, avg(value::float8) AS value FROM solar CROSS JOIN LATERAL jsonb_each_text(inverters) WHERE $__timeFilter(ts) GROUP BY 1,2 ORDER BY 1,2",
+          "rawSql": "SELECT date_bin(greatest(interval '1 minute',$__interval_ms * interval '1 millisecond'),ts,timestamptz '2000-01-01') AS \"time\",avg(pv) AS \"Solar\",\n          avg(home) AS \"Home\",avg(CASE WHEN grid IS NOT NULL THEN greatest(0,grid) END) AS \"Import\",avg(CASE WHEN grid IS NOT NULL THEN greatest(0,-grid) END) AS \"Export\"\n          FROM solar WHERE $__timeFilter(ts) GROUP BY 1 ORDER BY 1",
           "format": "time_series"
         }
       ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
       "fieldConfig": {
         "defaults": {
           "unit": "watt",
           "decimals": 0,
-          "noValue": "Unavailable",
+          "noValue": "—",
           "color": {
             "mode": "palette-classic"
           },
           "custom": {
             "drawStyle": "line",
-            "fillOpacity": 12,
             "lineWidth": 2,
+            "fillOpacity": 10,
             "showPoints": "never",
-            "barAlignment": 1
+            "barAlignment": 1,
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Solar"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Home"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Import"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Export"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "type": "nodeGraph",
+      "title": "Live energy flow",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 15,
+        "y": 8,
+        "w": 9,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "edges",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "WITH s AS (SELECT *  FROM solar WHERE ts>now()-interval '3 minutes' ORDER BY ts DESC LIMIT 1)\n        SELECT id,source,target,round(w)::text || ' W' AS mainstat,\n          least(10,1+w/350) AS thickness,color\n        FROM s CROSS JOIN LATERAL (VALUES\n          ('direct','pv','load',direct,'#32C4AA'),\n          ('import','grid','load',grid,'#FF9830'),\n          ('export','pv','grid',-grid,'#B877D9')\n        ) e(id,source,target,w,color) WHERE w>0",
+          "format": "table"
+        },
+        {
+          "refId": "nodes",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "format": "table",
+          "rawSql": "WITH s AS (SELECT *  FROM solar WHERE ts>now()-interval '3 minutes' ORDER BY ts DESC LIMIT 1)\n        SELECT id,title,round(w)::text || ' W' AS mainstat,color\n        FROM s CROSS JOIN LATERAL (VALUES\n          ('pv','Solar',pv,'#73BF69'),('load','Home',home,'#5794F2'),\n          ('grid',CASE WHEN grid<0 THEN 'Export' WHEN grid>0 THEN 'Import' ELSE 'Grid' END,\n          abs(grid),CASE WHEN grid<0 THEN '#B877D9' ELSE '#FF9830' END)\n        ) n(id,title,w,color) WHERE w IS NOT NULL"
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
           }
         },
         "overrides": []
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Today · energy",
+      "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
       },
+      "gridPos": {
+        "x": 0,
+        "y": 17,
+        "w": 24,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT sum(pv*hours)/1000 AS \"Solar\",sum(home*hours)/1000 AS \"Home\",\n sum(direct*hours)/1000 AS \"Direct\",sum(bought*hours)/1000 AS \"Import\",\n sum(sold*hours)/1000 AS \"Export\"  FROM solar_samples(date_trunc('day',now(),'Europe/Paris'),now())",
+          "format": "table"
+        }
+      ],
       "options": {
-        "tooltip": {
-          "mode": "multi"
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
         },
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "orientation": "horizontal",
+        "backgroundDisplayMode": "gradient"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "decimals": 2,
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Solar"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Home"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Direct"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "teal"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Import"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Export"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "Today · solar use and data quality",
+      "description": "Self-consumption = direct / solar. Independence = direct / home. Coverage = measured time since Paris midnight.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 24,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT 100*sum(direct*hours)/nullif(sum(pv*hours) FILTER(WHERE direct IS NOT NULL),0) AS \"Self-consumption\",\n 100*sum(direct*hours)/nullif(sum(home*hours),0) AS \"Independence\" ,100*sum(hours)*3600/nullif(extract(epoch FROM now()-date_trunc('day',now(),'Europe/Paris')),0) AS \"Coverage\"\n          FROM solar_samples(date_trunc('day',now(),'Europe/Paris'),now())",
+          "format": "table"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "orientation": "horizontal",
+        "backgroundDisplayMode": "gradient"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Self-consumption"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "teal"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Independence"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Daily production · gateway counter",
+      "description": "Observed counter range per day. Resets and partial days affect totals.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 16,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT date_trunc('day',ts,'Europe/Paris') AS \"time\",\n          (max(lifetime_wh)-min(lifetime_wh))/1000 AS \"Solar\" FROM solar\n          WHERE $__timeFilter(ts) GROUP BY 1 HAVING count(lifetime_wh)>1 ORDER BY 1",
+          "format": "time_series"
+        }
+      ],
+      "options": {
         "legend": {
           "showLegend": true,
           "displayMode": "list",
           "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
         }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "decimals": 2,
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 85,
+            "showPoints": "never",
+            "barAlignment": 1,
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Solar"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "timeFrom": "30d"
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "Last stored reading",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 25,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT extract(epoch FROM now()-max(ts))::float8 FROM solar",
+          "format": "table"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "wideLayout": false
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
       }
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "Owner token remaining",
+      "description": "Expiry claim only. Blank for tokens without exp.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 29,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT extract(epoch FROM expires-now())/86400 FROM solar_config",
+          "format": "table"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "wideLayout": false
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "d",
+          "decimals": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      }
+    }
+  ],
+  "links": [
+    {
+      "type": "link",
+      "title": "Energy",
+      "url": "/d/solar-energy",
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "Panels",
+      "url": "/d/solar-panels",
+      "targetBlank": false
     }
   ]
 }

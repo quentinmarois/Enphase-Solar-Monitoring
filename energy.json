@@ -1,0 +1,941 @@
+{
+  "uid": "solar-energy",
+  "title": "Enphase · Energy",
+  "schemaVersion": 39,
+  "timezone": "Europe/Paris",
+  "refresh": "5m",
+  "tags": [
+    "enphase"
+  ],
+  "time": {
+    "from": "now-29d/d",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Selected range · measured energy",
+      "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT sum(pv*hours)/1000 AS \"Solar\",sum(home*hours)/1000 AS \"Home\",\n sum(direct*hours)/1000 AS \"Direct\",sum(bought*hours)/1000 AS \"Import\",\n sum(sold*hours)/1000 AS \"Export\"  FROM solar_samples($__timeFrom(),least(now(),$__timeTo()))",
+          "format": "table"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "colorMode": "background",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "orientation": "horizontal",
+        "backgroundDisplayMode": "gradient"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "decimals": 2,
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Solar"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Home"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Direct"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "teal"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Import"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Export"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Where production went",
+      "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT date_trunc(${period:sqlstring},t,'Europe/Paris') AS \"time\",sum(direct*hours)/1000 AS \"Direct\",\n             sum(sold*hours)/1000 AS \"Export\" FROM solar_samples($__timeFrom(),least(now(),$__timeTo())) GROUP BY 1 ORDER BY 1",
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "decimals": 2,
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 85,
+            "showPoints": "never",
+            "barAlignment": 1,
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Direct"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "teal"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Export"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "What powered the home",
+      "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT date_trunc(${period:sqlstring},t,'Europe/Paris') AS \"time\",sum(direct*hours)/1000 AS \"Direct\",\n             sum(bought*hours)/1000 AS \"Import\" FROM solar_samples($__timeFrom(),least(now(),$__timeTo())) GROUP BY 1 ORDER BY 1",
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "decimals": 2,
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 85,
+            "showPoints": "never",
+            "barAlignment": 1,
+            "spanNulls": false,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Direct"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "teal"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Import"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Solar use and independence",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT date_trunc(${period:sqlstring},t,'Europe/Paris') AS \"time\",100*sum(direct*hours)/nullif(sum(pv*hours) FILTER(WHERE direct IS NOT NULL),0) AS \"Self-consumption\",\n 100*sum(direct*hours)/nullif(sum(home*hours),0) AS \"Independence\"  FROM solar_samples($__timeFrom(),least(now(),$__timeTo())) GROUP BY 1 ORDER BY 1",
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "barAlignment": 1,
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Self-consumption"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "teal"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Independence"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Production versus previous calendar period",
+      "description": "Previous calendar bucket in this range. The first and last may be partial.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "WITH totals AS (\n         SELECT date_trunc(${period:sqlstring},t,'Europe/Paris') AS bucket,sum(pv*hours)/1000 AS kwh FROM solar_samples($__timeFrom(),least(now(),$__timeTo())) GROUP BY 1)\n         SELECT a.bucket AS \"time\",a.kwh AS \"Solar\",b.kwh AS \"Previous\"\n         FROM totals a LEFT JOIN totals b ON b.bucket =\n         ((a.bucket AT TIME ZONE 'Europe/Paris') - ('1 ' || ${period:sqlstring})::interval)\n         AT TIME ZONE 'Europe/Paris' ORDER BY 1",
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "kwatth",
+          "decimals": 2,
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "barAlignment": 1,
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Solar"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Daily time with surplus",
+      "description": "Thresholds overlap. Time may be discontinuous.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT date_trunc('day',t,'Europe/Paris') AS \"time\",\n         sum(hours*(sold>=500)::int) AS \"≥ 500 W\",sum(hours*(sold>=1000)::int) AS \"≥ 1 kW\",\n         sum(hours*(sold>=2000)::int) AS \"≥ 2 kW\" FROM solar_samples($__timeFrom(),least(now(),$__timeTo())) GROUP BY 1 ORDER BY 1",
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "h",
+          "decimals": 2,
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "barAlignment": 1,
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
+      "type": "barchart",
+      "title": "Typical surplus by hour · Paris",
+      "description": "",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 20,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT to_char(t AT TIME ZONE 'Europe/Paris','HH24') AS \"Hour\",\n         sum(sold*hours)/nullif(sum(hours) FILTER(WHERE sold IS NOT NULL),0) AS \"Export\"\n         FROM solar_samples($__timeFrom(),least(now(),$__timeTo())) GROUP BY 1 ORDER BY 1",
+          "format": "table"
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "decimals": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Export"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Best one-hour start times · 1 kW appliance",
+      "description": "Models adding 1 kW for one hour, capped at measured surplus. Requires 95% coverage of each hour.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 28,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "WITH per_hour AS (\n         SELECT date_trunc('hour',t,'Europe/Paris') AS hr,\n         sum(CASE WHEN sold IS NOT NULL THEN least(sold,1000)*hours END)/1000 AS offset_kwh\n         FROM solar_samples($__timeFrom(),least(now(),$__timeTo())) GROUP BY 1 HAVING sum(hours) FILTER(WHERE sold IS NOT NULL)>=0.95)\n         SELECT to_char(hr AT TIME ZONE 'Europe/Paris','HH24:00') AS \"Start\",\n         count(*) AS \"Hours observed\",round(avg(offset_kwh)::numeric,3) AS \"Extra direct kWh per run\",\n         round(100*avg(offset_kwh)::numeric,1) AS \"Solar share %\"\n         FROM per_hour GROUP BY 1 ORDER BY avg(offset_kwh) DESC LIMIT 5",
+          "format": "table"
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 3,
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Data coverage by day",
+      "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 28,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT date_trunc('day',t,'Europe/Paris') AS \"time\",\n         100*sum(hours)*3600/nullif(extract(epoch FROM least(now(),$__timeTo(),\n         ((date_trunc('day',t,'Europe/Paris') AT TIME ZONE 'Europe/Paris')+interval '1 day') AT TIME ZONE 'Europe/Paris')\n         -greatest(date_trunc('day',t,'Europe/Paris'),$__timeFrom())),0) AS \"Coverage\" FROM solar_samples($__timeFrom(),least(now(),$__timeTo())) GROUP BY 1 ORDER BY 1",
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 85,
+            "showPoints": "never",
+            "barAlignment": 1,
+            "spanNulls": false,
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Solar · hourly mean watts by day",
+      "description": "Paris hours. Latest 90 observed days. Repeated autumn hours are combined.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 35,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "WITH readings AS (\n           SELECT t,pv,hours,extract(hour FROM t AT TIME ZONE 'Europe/Paris') AS hour FROM solar_samples($__timeFrom(),least(now(),$__timeTo())))\n           SELECT to_char(t AT TIME ZONE 'Europe/Paris','YYYY-MM-DD') AS \"Day\",round((sum(pv*hours) FILTER(WHERE hour=0) /\n            nullif(sum(hours) FILTER(WHERE hour=0 AND pv IS NOT NULL),0))::numeric) AS \"00\" ,round((sum(pv*hours) FILTER(WHERE hour=1) /\n            nullif(sum(hours) FILTER(WHERE hour=1 AND pv IS NOT NULL),0))::numeric) AS \"01\" ,round((sum(pv*hours) FILTER(WHERE hour=2) /\n            nullif(sum(hours) FILTER(WHERE hour=2 AND pv IS NOT NULL),0))::numeric) AS \"02\" ,round((sum(pv*hours) FILTER(WHERE hour=3) /\n            nullif(sum(hours) FILTER(WHERE hour=3 AND pv IS NOT NULL),0))::numeric) AS \"03\" ,round((sum(pv*hours) FILTER(WHERE hour=4) /\n            nullif(sum(hours) FILTER(WHERE hour=4 AND pv IS NOT NULL),0))::numeric) AS \"04\" ,round((sum(pv*hours) FILTER(WHERE hour=5) /\n            nullif(sum(hours) FILTER(WHERE hour=5 AND pv IS NOT NULL),0))::numeric) AS \"05\" ,round((sum(pv*hours) FILTER(WHERE hour=6) /\n            nullif(sum(hours) FILTER(WHERE hour=6 AND pv IS NOT NULL),0))::numeric) AS \"06\" ,round((sum(pv*hours) FILTER(WHERE hour=7) /\n            nullif(sum(hours) FILTER(WHERE hour=7 AND pv IS NOT NULL),0))::numeric) AS \"07\" ,round((sum(pv*hours) FILTER(WHERE hour=8) /\n            nullif(sum(hours) FILTER(WHERE hour=8 AND pv IS NOT NULL),0))::numeric) AS \"08\" ,round((sum(pv*hours) FILTER(WHERE hour=9) /\n            nullif(sum(hours) FILTER(WHERE hour=9 AND pv IS NOT NULL),0))::numeric) AS \"09\" ,round((sum(pv*hours) FILTER(WHERE hour=10) /\n            nullif(sum(hours) FILTER(WHERE hour=10 AND pv IS NOT NULL),0))::numeric) AS \"10\" ,round((sum(pv*hours) FILTER(WHERE hour=11) /\n            nullif(sum(hours) FILTER(WHERE hour=11 AND pv IS NOT NULL),0))::numeric) AS \"11\" ,round((sum(pv*hours) FILTER(WHERE hour=12) /\n            nullif(sum(hours) FILTER(WHERE hour=12 AND pv IS NOT NULL),0))::numeric) AS \"12\" ,round((sum(pv*hours) FILTER(WHERE hour=13) /\n            nullif(sum(hours) FILTER(WHERE hour=13 AND pv IS NOT NULL),0))::numeric) AS \"13\" ,round((sum(pv*hours) FILTER(WHERE hour=14) /\n            nullif(sum(hours) FILTER(WHERE hour=14 AND pv IS NOT NULL),0))::numeric) AS \"14\" ,round((sum(pv*hours) FILTER(WHERE hour=15) /\n            nullif(sum(hours) FILTER(WHERE hour=15 AND pv IS NOT NULL),0))::numeric) AS \"15\" ,round((sum(pv*hours) FILTER(WHERE hour=16) /\n            nullif(sum(hours) FILTER(WHERE hour=16 AND pv IS NOT NULL),0))::numeric) AS \"16\" ,round((sum(pv*hours) FILTER(WHERE hour=17) /\n            nullif(sum(hours) FILTER(WHERE hour=17 AND pv IS NOT NULL),0))::numeric) AS \"17\" ,round((sum(pv*hours) FILTER(WHERE hour=18) /\n            nullif(sum(hours) FILTER(WHERE hour=18 AND pv IS NOT NULL),0))::numeric) AS \"18\" ,round((sum(pv*hours) FILTER(WHERE hour=19) /\n            nullif(sum(hours) FILTER(WHERE hour=19 AND pv IS NOT NULL),0))::numeric) AS \"19\" ,round((sum(pv*hours) FILTER(WHERE hour=20) /\n            nullif(sum(hours) FILTER(WHERE hour=20 AND pv IS NOT NULL),0))::numeric) AS \"20\" ,round((sum(pv*hours) FILTER(WHERE hour=21) /\n            nullif(sum(hours) FILTER(WHERE hour=21 AND pv IS NOT NULL),0))::numeric) AS \"21\" ,round((sum(pv*hours) FILTER(WHERE hour=22) /\n            nullif(sum(hours) FILTER(WHERE hour=22 AND pv IS NOT NULL),0))::numeric) AS \"22\" ,round((sum(pv*hours) FILTER(WHERE hour=23) /\n            nullif(sum(hours) FILTER(WHERE hour=23 AND pv IS NOT NULL),0))::numeric) AS \"23\" \n           FROM readings GROUP BY 1 ORDER BY 1 DESC LIMIT 90",
+          "format": "table"
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "minWidth": 48
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Day"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byType",
+              "options": "number"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "continuous-BlYlGr"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 3000
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Home · hourly mean watts by day",
+      "description": "Paris hours. Latest 90 observed days. Repeated autumn hours are combined.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 45,
+        "w": 24,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "WITH readings AS (\n           SELECT t,home,hours,extract(hour FROM t AT TIME ZONE 'Europe/Paris') AS hour FROM solar_samples($__timeFrom(),least(now(),$__timeTo())))\n           SELECT to_char(t AT TIME ZONE 'Europe/Paris','YYYY-MM-DD') AS \"Day\",round((sum(home*hours) FILTER(WHERE hour=0) /\n            nullif(sum(hours) FILTER(WHERE hour=0 AND home IS NOT NULL),0))::numeric) AS \"00\" ,round((sum(home*hours) FILTER(WHERE hour=1) /\n            nullif(sum(hours) FILTER(WHERE hour=1 AND home IS NOT NULL),0))::numeric) AS \"01\" ,round((sum(home*hours) FILTER(WHERE hour=2) /\n            nullif(sum(hours) FILTER(WHERE hour=2 AND home IS NOT NULL),0))::numeric) AS \"02\" ,round((sum(home*hours) FILTER(WHERE hour=3) /\n            nullif(sum(hours) FILTER(WHERE hour=3 AND home IS NOT NULL),0))::numeric) AS \"03\" ,round((sum(home*hours) FILTER(WHERE hour=4) /\n            nullif(sum(hours) FILTER(WHERE hour=4 AND home IS NOT NULL),0))::numeric) AS \"04\" ,round((sum(home*hours) FILTER(WHERE hour=5) /\n            nullif(sum(hours) FILTER(WHERE hour=5 AND home IS NOT NULL),0))::numeric) AS \"05\" ,round((sum(home*hours) FILTER(WHERE hour=6) /\n            nullif(sum(hours) FILTER(WHERE hour=6 AND home IS NOT NULL),0))::numeric) AS \"06\" ,round((sum(home*hours) FILTER(WHERE hour=7) /\n            nullif(sum(hours) FILTER(WHERE hour=7 AND home IS NOT NULL),0))::numeric) AS \"07\" ,round((sum(home*hours) FILTER(WHERE hour=8) /\n            nullif(sum(hours) FILTER(WHERE hour=8 AND home IS NOT NULL),0))::numeric) AS \"08\" ,round((sum(home*hours) FILTER(WHERE hour=9) /\n            nullif(sum(hours) FILTER(WHERE hour=9 AND home IS NOT NULL),0))::numeric) AS \"09\" ,round((sum(home*hours) FILTER(WHERE hour=10) /\n            nullif(sum(hours) FILTER(WHERE hour=10 AND home IS NOT NULL),0))::numeric) AS \"10\" ,round((sum(home*hours) FILTER(WHERE hour=11) /\n            nullif(sum(hours) FILTER(WHERE hour=11 AND home IS NOT NULL),0))::numeric) AS \"11\" ,round((sum(home*hours) FILTER(WHERE hour=12) /\n            nullif(sum(hours) FILTER(WHERE hour=12 AND home IS NOT NULL),0))::numeric) AS \"12\" ,round((sum(home*hours) FILTER(WHERE hour=13) /\n            nullif(sum(hours) FILTER(WHERE hour=13 AND home IS NOT NULL),0))::numeric) AS \"13\" ,round((sum(home*hours) FILTER(WHERE hour=14) /\n            nullif(sum(hours) FILTER(WHERE hour=14 AND home IS NOT NULL),0))::numeric) AS \"14\" ,round((sum(home*hours) FILTER(WHERE hour=15) /\n            nullif(sum(hours) FILTER(WHERE hour=15 AND home IS NOT NULL),0))::numeric) AS \"15\" ,round((sum(home*hours) FILTER(WHERE hour=16) /\n            nullif(sum(hours) FILTER(WHERE hour=16 AND home IS NOT NULL),0))::numeric) AS \"16\" ,round((sum(home*hours) FILTER(WHERE hour=17) /\n            nullif(sum(hours) FILTER(WHERE hour=17 AND home IS NOT NULL),0))::numeric) AS \"17\" ,round((sum(home*hours) FILTER(WHERE hour=18) /\n            nullif(sum(hours) FILTER(WHERE hour=18 AND home IS NOT NULL),0))::numeric) AS \"18\" ,round((sum(home*hours) FILTER(WHERE hour=19) /\n            nullif(sum(hours) FILTER(WHERE hour=19 AND home IS NOT NULL),0))::numeric) AS \"19\" ,round((sum(home*hours) FILTER(WHERE hour=20) /\n            nullif(sum(hours) FILTER(WHERE hour=20 AND home IS NOT NULL),0))::numeric) AS \"20\" ,round((sum(home*hours) FILTER(WHERE hour=21) /\n            nullif(sum(hours) FILTER(WHERE hour=21 AND home IS NOT NULL),0))::numeric) AS \"21\" ,round((sum(home*hours) FILTER(WHERE hour=22) /\n            nullif(sum(hours) FILTER(WHERE hour=22 AND home IS NOT NULL),0))::numeric) AS \"22\" ,round((sum(home*hours) FILTER(WHERE hour=23) /\n            nullif(sum(hours) FILTER(WHERE hour=23 AND home IS NOT NULL),0))::numeric) AS \"23\" \n           FROM readings GROUP BY 1 ORDER BY 1 DESC LIMIT 90",
+          "format": "table"
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "minWidth": 48
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Day"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byType",
+              "options": "number"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "continuous-GrYlRd"
+                }
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 3000
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "links": [
+    {
+      "type": "link",
+      "title": "Overview",
+      "url": "/d/enphase-solar",
+      "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "Panels",
+      "url": "/d/solar-panels",
+      "targetBlank": false
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "type": "custom",
+        "name": "period",
+        "label": "Group by",
+        "query": "day,month,year",
+        "current": {
+          "text": "day",
+          "value": "day"
+        },
+        "options": [
+          {
+            "text": "day",
+            "value": "day",
+            "selected": true
+          },
+          {
+            "text": "month",
+            "value": "month",
+            "selected": false
+          },
+          {
+            "text": "year",
+            "value": "year",
+            "selected": false
+          }
+        ]
+      }
+    ]
+  }
+}

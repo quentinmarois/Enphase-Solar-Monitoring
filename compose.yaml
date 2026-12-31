@@ -30,6 +30,7 @@ services:
       PGPASSWORD: ${DB_PASSWORD}
       ENVOY_HOST: ${ENVOY_HOST:-10.1.40.3}
       ENVOY_TOKEN: ${ENVOY_TOKEN:?Set ENVOY_TOKEN}
+      PANEL_ORDER: ${PANEL_ORDER:-}
   grafana-init:
     container_name: enphase-grafana-init
     image: grafana/grafana:latest
@@ -66,6 +67,8 @@ services:
       - ${ENPHASE_DATA_DIR:-/srv/enphase}/grafana:/var/lib/grafana
       - ./provisioning:/etc/grafana/provisioning:ro
       - ./dashboard.json:/etc/solar/dashboard.json:ro
+      - ./energy.json:/etc/solar/energy.json:ro
+      - ./panels.json:/etc/solar/panels.json:ro
 
 networks:
   frontend_network:

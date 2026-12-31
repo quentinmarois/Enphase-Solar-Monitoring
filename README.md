@@ -12,6 +12,24 @@ Connect your reverse proxy to the existing external network `frontend_network` a
 2. Set stack environment variables using .env.example as a template. Paste the raw token into ENVOY_TOKEN without a Bearer prefix. Generate three distinct random passwords for DB_PASSWORD (PostgreSQL), VIEW_PASSWORD (Grafana database reader) and ADMIN_PASSWORD (initial Grafana admin). ENVOY_HOST defaults to 10.1.40.3.
 3. Deploy and look for `Saved PV=` in the collector logs. Open the reverse proxy URL and log in as admin with ADMIN_PASSWORD. Keep Grafana on the trusted LAN. The gateway client accepts its self-signed certificate without verifying its identity.
 
+## Dashboard upgrade
+
+Sync the complete checkout in Dockhand, rebuild the collector and recreate Grafana. Keep both data directories. The collector adds columns, a configuration table, views and a function at startup, preserving existing readings. The Grafana home dashboard keeps its original UID. Use the links across the top to switch dashboards.
+
+- **Overview** shows live flows, today's energy, the share of production used directly, the share of consumption met by solar and time coverage. Its power chart defaults to today. Live cards expire after three minutes.
+- **Energy** follows the selected date range. Choose day, month or year for the comparison charts and widen the date range accordingly. The hourly tables use Paris local time. For appliance planning, each ranked start assumes a constant 1 kW for one hour. Surplus above that level cannot increase the estimate. The daily threshold chart counts all qualifying minutes, including separate intervals.
+- **Panels** uses two rows of four. Leave PANEL_ORDER empty for automatic setup. The first complete eight-inverter snapshot fixes the order by serial. To match the roof, copy the serials from the report table into the Dockhand collector variable PANEL_ORDER, separated by commas, top row left to right then bottom row left to right. Recreate the collector. Keep all eight unique serials including leading zeros. Clearing the variable retains the last saved order. History follows serial numbers.
+
+The map displays last reported watts and percentage of the median of at least four fresh inverters. Green starts at 85%, orange at 70%, red below 70%. Blue means comparison is paused. Check the report table to distinguish low light from missing data. Compare like orientations. Partial shading can produce genuine differences.
+
+Estimates use elapsed time between readings and exclude gaps over three minutes. The most recent incomplete interval is excluded. Historical panel estimates assume old reports were current. New readings exclude reports over 30 minutes old from panel energy estimates. Optional temperatures, electrical readings, meter counters and report ages are available only from the upgraded collector when supplied by the gateway. Raw meter counters are stored by meter ID without assuming the wiring configuration.
+
+## Alerts
+
+In Grafana, check Alerting → Alert rules → Enphase. Five rules check for five minutes without samples, missing household measurements, stale or absent inverter reports during production, output below 70% of the median for 45 minutes and token expiry within 30 days when available. A sampling outage can also indicate a collector failure. Set a contact point and notification policy matching `system=enphase` for external delivery. No recipient is provisioned.
+
+Run `python generate_dashboards.py` after changing the generator. Commit the generated JSON files together with the source. Run `python -m unittest -v` for offline tests. On the Docker host with the updated collector running, `python3 test_dashboards.py --sql` runs the dashboard and alert queries read-only as viewer over the last two hours.
+
 ## What to expect
 
 - The collector uses pyenphase 6.2.1 to read local data roughly once a minute. It retries failed connections. Collection starts at installation. PostgreSQL keeps all samples in the postgres directory.

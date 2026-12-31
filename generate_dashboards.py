@@ -1,0 +1,286 @@
+"""Generate the three provisioned Grafana dashboards and alert rules. Run from repo root."""
+import json
+from pathlib import Path
+
+DS = {"type": "grafana-postgresql-datasource", "uid": "solar-db"}
+TZ = "Europe/Paris"
+PAGES = [("enphase-solar", "Overview"), ("solar-energy", "Energy"),
+         ("solar-panels", "Panels")]
+COLORS = {"Solar": "green", "Home": "blue", "Direct": "teal", "Import": "orange",
+          "Export": "purple", "Solar → home": "teal", "Grid → home": "orange",
+          "Solar → grid": "purple", "Self-consumption": "teal", "Independence": "blue"}
+TODAY = "date_trunc('day',now(),'Europe/Paris')"
+SAMPLES = "solar_samples($__timeFrom(),least(now(),$__timeTo()))"
+LIVE = " FROM solar WHERE ts>now()-interval '3 minutes' ORDER BY ts DESC LIMIT 1"
+BIN = "date_bin(greatest(interval '1 minute',$__interval_ms * interval '1 millisecond'),ts,timestamptz '2000-01-01')"
+DESCRIPTION = "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements."
+
+
+def save(path, data):
+    dest = Path(path)
+    dest.parent.mkdir(exist_ok=True, parents=True)
+    dest.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def start(index, since):
+    global board, panels
+    uid, title = PAGES[index]
+    panels = []
+    board = dict(uid=uid, title="Enphase · " + title, schemaVersion=39, timezone=TZ,
+                 refresh="1m" if index != 1 else "5m", tags=["enphase"],
+                 time={"from": since, "to": "now"}, panels=panels,
+                 links=[dict(type="link", title=name, url="/d/"+key, targetBlank=False)
+                        for key, name in PAGES if key != uid])
+
+
+def override(field, **props):
+    return {"matcher": {"id": "byName", "options": field},
+            "properties": [{"id": k, "value": v} for k, v in props.items()]}
+
+
+def plot(title, query, x, y, w, h, kind="timeseries", unit="watt", digits=0,
+         note="", color=None, bars=False, stack=False, series=False):
+    defaults = dict(unit=unit, decimals=digits, noValue="—",
+                    color={"mode": "fixed", "fixedColor": color} if color else
+                          {"mode": "palette-classic"})
+    options = {}
+    overrides = []
+    if kind == "stat":
+        options = dict(reduceOptions=dict(calcs=["lastNotNull"], fields="", values=False),
+                       graphMode="none", textMode="value", colorMode="value",
+                       justifyMode="center", wideLayout=False)
+    if kind == "timeseries":
+        defaults["custom"] = dict(drawStyle="bars" if bars else "line", lineWidth=1 if bars else 2,
+                                  fillOpacity=85 if bars else 10, showPoints="never",
+                                  barAlignment=1, spanNulls=False,
+                                  stacking=dict(mode="normal" if stack else "none", group="A"))
+        options = dict(legend=dict(showLegend=True, displayMode="list", placement="bottom"),
+                       tooltip=dict(mode="multi", sort="desc"))
+    for name, hue in COLORS.items():
+        if '"'+name+'"' in query:
+            overrides.append(override(name, color=dict(mode="fixed", fixedColor=hue)))
+    target = dict(refId="A", datasource=DS, rawQuery=True, rawSql=query,
+                  format="time_series" if kind == "timeseries" or series else "table")
+    p = dict(id=len(panels)+1, type=kind, title=title, description=note, datasource=DS,
+             gridPos=dict(x=x,y=y,w=w,h=h), targets=[target], options=options,
+             fieldConfig=dict(defaults=defaults, overrides=overrides))
+    panels.append(p)
+    return p
+
+
+def strip(title, query, y, unit, digits, note="", h=4):
+    p = plot(title,query,0,y,24,h,"stat",unit,digits,note)
+    p["options"].update(textMode="value_and_name", orientation="horizontal",
+                        colorMode="background", backgroundDisplayMode="gradient")
+    return p
+
+
+def thresholds(*levels):
+    return dict(mode="absolute", steps=[dict(value=n,color=c) for n,c in levels])
+
+
+ENERGY = """sum(pv*hours)/1000 AS "Solar",sum(home*hours)/1000 AS "Home",
+ sum(direct*hours)/1000 AS "Direct",sum(bought*hours)/1000 AS "Import",
+ sum(sold*hours)/1000 AS "Export" """
+RATIOS = """100*sum(direct*hours)/nullif(sum(pv*hours) FILTER(WHERE direct IS NOT NULL),0) AS "Self-consumption",
+ 100*sum(direct*hours)/nullif(sum(home*hours),0) AS "Independence" """
+DAY = "date_trunc('day',t,'Europe/Paris')"
+BOUGHT = "CASE WHEN grid IS NOT NULL THEN greatest(0,grid) END"
+SOLD = "CASE WHEN grid IS NOT NULL THEN greatest(0,-grid) END"
+
+
+def overview():
+    start(0,"now/d")
+    for i,(name,col) in enumerate([("Solar","pv"),("Home","home"),("Import",BOUGHT),("Export",SOLD)]):
+        plot(name+" now","SELECT "+col+LIVE,i*6,0,6,4,"stat",color=COLORS[name])
+    strip("Live power flows",f"""SELECT direct AS "Solar → home", {BOUGHT} AS "Grid → home",
+          {SOLD} AS "Solar → grid" """+LIVE,4,"watt",0,"Live cards expire after three minutes.")
+    plot("Power balance · selected range",f"""SELECT {BIN} AS "time",avg(pv) AS "Solar",
+          avg(home) AS "Home",avg({BOUGHT}) AS "Import",avg({SOLD}) AS "Export"
+          FROM solar WHERE $__timeFilter(ts) GROUP BY 1 ORDER BY 1""",0,8,15,9)
+    graph = plot("Live energy flow", """WITH s AS (SELECT * """+LIVE+""")
+        SELECT id,source,target,round(w)::text || ' W' AS mainstat,
+          least(10,1+w/350) AS thickness,color
+        FROM s CROSS JOIN LATERAL (VALUES
+          ('direct','pv','load',direct,'#32C4AA'),
+          ('import','grid','load',grid,'#FF9830'),
+          ('export','pv','grid',-grid,'#B877D9')
+        ) e(id,source,target,w,color) WHERE w>0""",15,8,9,9,"nodeGraph","none")
+    graph["targets"][0]["refId"] = "edges"
+    graph["targets"].append(dict(refId="nodes",datasource=DS,rawQuery=True,format="table",
+        rawSql="""WITH s AS (SELECT * """+LIVE+""")
+        SELECT id,title,round(w)::text || ' W' AS mainstat,color
+        FROM s CROSS JOIN LATERAL (VALUES
+          ('pv','Solar',pv,'#73BF69'),('load','Home',home,'#5794F2'),
+          ('grid',CASE WHEN grid<0 THEN 'Export' WHEN grid>0 THEN 'Import' ELSE 'Grid' END,
+          abs(grid),CASE WHEN grid<0 THEN '#B877D9' ELSE '#FF9830' END)
+        ) n(id,title,w,color) WHERE w IS NOT NULL"""))
+    strip("Today · energy","SELECT "+ENERGY+f" FROM solar_samples({TODAY},now())",
+          17,"kwatth",2,DESCRIPTION)
+    strip("Today · solar use and data quality","SELECT "+RATIOS+
+          f""",100*sum(hours)*3600/nullif(extract(epoch FROM now()-{TODAY}),0) AS "Coverage"
+          FROM solar_samples({TODAY},now())""",21,"percent",1,
+          "Self-consumption = direct / solar. Independence = direct / home. Coverage = measured time since Paris midnight.")
+    plot("Daily production · gateway counter",f"""SELECT date_trunc('day',ts,'Europe/Paris') AS "time",
+          (max(lifetime_wh)-min(lifetime_wh))/1000 AS "Solar" FROM solar
+          WHERE $__timeFilter(ts) GROUP BY 1 HAVING count(lifetime_wh)>1 ORDER BY 1""",
+          0,25,16,8,unit="kwatth",digits=2,bars=True,
+          note="Observed counter range per day. Resets and partial days affect totals.")["timeFrom"]="30d"
+    plot("Last stored reading","SELECT extract(epoch FROM now()-max(ts))::float8 FROM solar",
+         16,25,8,4,"stat","s",color="blue")
+    plot("Owner token remaining","SELECT extract(epoch FROM expires-now())/86400 FROM solar_config",
+         16,29,8,4,"stat","d",color="blue",note="Expiry claim only. Blank for tokens without exp.")
+    save("dashboard.json", board)
+
+
+def energy():
+    start(1,"now-29d/d")
+    board["templating"] = {"list":[dict(type="custom",name="period",label="Group by",
+        query="day,month,year",current=dict(text="day",value="day"),
+        options=[dict(text=v,value=v,selected=v=="day") for v in ("day","month","year")])]}
+    period = "date_trunc(${period:sqlstring},t,'Europe/Paris')"
+    strip("Selected range · measured energy","SELECT "+ENERGY+" FROM "+SAMPLES,0,"kwatth",2,DESCRIPTION)
+    for i,(title,expr,label) in enumerate([("Where production went","sold","Export"),
+                                           ("What powered the home","bought","Import")]):
+        plot(title,f"""SELECT {period} AS "time",sum(direct*hours)/1000 AS "Direct",
+             sum({expr}*hours)/1000 AS "{label}" FROM {SAMPLES} GROUP BY 1 ORDER BY 1""",
+             i*12,4,12,8,unit="kwatth",digits=2,note=DESCRIPTION,bars=True,stack=True)
+    plot("Solar use and independence",f'SELECT {period} AS "time",'+RATIOS+
+         f" FROM {SAMPLES} GROUP BY 1 ORDER BY 1",0,12,12,8,unit="percent",digits=1)
+    plot("Production versus previous calendar period",f"""WITH totals AS (
+         SELECT {period} AS bucket,sum(pv*hours)/1000 AS kwh FROM {SAMPLES} GROUP BY 1)
+         SELECT a.bucket AS "time",a.kwh AS "Solar",b.kwh AS "Previous"
+         FROM totals a LEFT JOIN totals b ON b.bucket =
+         ((a.bucket AT TIME ZONE 'Europe/Paris') - ('1 ' || ${{period:sqlstring}})::interval)
+         AT TIME ZONE 'Europe/Paris' ORDER BY 1""",12,12,12,8,unit="kwatth",digits=2,
+         note="Previous calendar bucket in this range. The first and last may be partial.")
+    plot("Daily time with surplus",f"""SELECT {DAY} AS "time",
+         sum(hours*(sold>=500)::int) AS "≥ 500 W",sum(hours*(sold>=1000)::int) AS "≥ 1 kW",
+         sum(hours*(sold>=2000)::int) AS "≥ 2 kW" FROM {SAMPLES} GROUP BY 1 ORDER BY 1""",
+         0,20,12,8,unit="h",digits=2,note="Thresholds overlap. Time may be discontinuous.")
+    plot("Typical surplus by hour · Paris",f"""SELECT to_char(t AT TIME ZONE 'Europe/Paris','HH24') AS "Hour",
+         sum(sold*hours)/nullif(sum(hours) FILTER(WHERE sold IS NOT NULL),0) AS "Export"
+         FROM {SAMPLES} GROUP BY 1 ORDER BY 1""",12,20,12,8,"barchart",color="purple")
+    plot("Best one-hour start times · 1 kW appliance",f"""WITH per_hour AS (
+         SELECT date_trunc('hour',t,'Europe/Paris') AS hr,
+         sum(CASE WHEN sold IS NOT NULL THEN least(sold,1000)*hours END)/1000 AS offset_kwh
+         FROM {SAMPLES} GROUP BY 1 HAVING sum(hours) FILTER(WHERE sold IS NOT NULL)>=0.95)
+         SELECT to_char(hr AT TIME ZONE 'Europe/Paris','HH24:00') AS "Start",
+         count(*) AS "Hours observed",round(avg(offset_kwh)::numeric,3) AS "Extra direct kWh per run",
+         round(100*avg(offset_kwh)::numeric,1) AS "Solar share %"
+         FROM per_hour GROUP BY 1 ORDER BY avg(offset_kwh) DESC LIMIT 5""",0,28,12,7,"table","none",3,
+         "Models adding 1 kW for one hour, capped at measured surplus. Requires 95% coverage of each hour.")
+    plot("Data coverage by day",f"""SELECT {DAY} AS "time",
+         100*sum(hours)*3600/nullif(extract(epoch FROM least(now(),$__timeTo(),
+         (({DAY} AT TIME ZONE 'Europe/Paris')+interval '1 day') AT TIME ZONE 'Europe/Paris')
+         -greatest({DAY},$__timeFrom())),0) AS "Coverage" FROM {SAMPLES} GROUP BY 1 ORDER BY 1""",
+         12,28,12,7,unit="percent",digits=1,bars=True,color="blue",note=DESCRIPTION)
+    for i,(label,col,hue) in enumerate([("Solar","pv","green"),("Home","home","blue")]):
+        cells = ",".join(f"""round((sum({col}*hours) FILTER(WHERE hour={n}) /
+            nullif(sum(hours) FILTER(WHERE hour={n} AND {col} IS NOT NULL),0))::numeric) AS "{n:02}" """
+            for n in range(24))
+        p = plot(label+" · hourly mean watts by day",f"""WITH readings AS (
+           SELECT t,{col},hours,extract(hour FROM t AT TIME ZONE 'Europe/Paris') AS hour FROM {SAMPLES})
+           SELECT to_char(t AT TIME ZONE 'Europe/Paris','YYYY-MM-DD') AS "Day",{cells}
+           FROM readings GROUP BY 1 ORDER BY 1 DESC LIMIT 90""",0,35+i*10,24,10,"table","none",0,
+           "Paris hours. Latest 90 observed days. Repeated autumn hours are combined.")
+        p["fieldConfig"]["defaults"]["custom"] = {"minWidth":48}
+        p["fieldConfig"]["overrides"] = [override("Day",**{"custom.width":115}),
+            dict(matcher=dict(id="byType",options="number"),properties=[
+                dict(id="custom.cellOptions",value={"type":"color-background","mode":"basic"}),
+                dict(id="color",value={"mode":"continuous-"+("GrYlRd" if i else "BlYlGr")}),
+                dict(id="min",value=0),dict(id="max",value=3000)])]
+    save("energy.json",board)
+
+
+def roof():
+    start(2,"now/d")
+    for n in range(8):
+        p = plot(f"P{n+1:02} · live",f"""SELECT now() AS "time",
+             coalesce(performance,-1)::float8 AS value,
+             serial || ' · ' || CASE WHEN watts IS NULL THEN 'missing'
+             WHEN NOT fresh THEN 'stale' ELSE round(watts)::text || ' W' END AS metric
+             FROM solar_live WHERE slot={n+1}""",n%4*6,n//4*5,6,5,"stat","percent",0,
+             "Power as % of median across fresh peers. Comparison pauses below 240 W site or 30 W median. Reports expire after 30 minutes.",
+             series=True)
+        p["options"].update(textMode="value_and_name",colorMode="background",backgroundDisplayMode="gradient")
+        p["fieldConfig"]["defaults"].update(color={"mode":"thresholds"},
+            thresholds=thresholds((None,"dark-blue"),(0,"red"),(70,"orange"),(85,"green")),
+            mappings=[dict(type="value",options={"-1":{"text":"—","index":0}})])
+    plot("Inverter reports · latest snapshot","""SELECT slot AS "Position",serial AS "Serial",
+         CASE WHEN watts IS NULL THEN 'Missing' WHEN NOT fresh THEN 'Stale'
+         WHEN performance IS NULL THEN 'Low light' ELSE 'Reporting' END AS "Status",
+         round(watts) AS "Last W",round(performance) AS "Median %",
+         round(extract(epoch FROM now()-reported)/60,1) AS "Age min",
+         info->>'temperature' AS "°C", info->>'dc_voltage' AS "DC V", info->>'dc_current' AS "DC A",
+         info->>'ac_voltage' AS "AC V", info->>'ac_current' AS "AC A",info->>'ac_frequency' AS "Hz",
+         info->>'energy_today' AS "Today (raw)",info->>'lifetime_energy' AS "Lifetime (raw)"
+         FROM solar_live ORDER BY slot""",0,10,24,9,"table","none",1,
+         "Blue tiles indicate no comparison. Missing electrical fields depend on gateway support. Raw counters are informational.")
+    plot("Last reported power by serial",f"""SELECT {BIN} AS "time",key AS metric,
+         avg(value::float8) AS value FROM solar CROSS JOIN LATERAL jsonb_each_text(inverters)
+         WHERE $__timeFilter(ts) GROUP BY 1,2 ORDER BY 1,2""",0,19,24,9)
+    daily = f"""WITH readings AS (SELECT t,hours,key AS serial,value::float8 AS watts
+             FROM {SAMPLES} CROSS JOIN LATERAL jsonb_each_text(inverters)
+             WHERE details IS NULL OR to_timestamp((details->key->>'last_report_date')::float8)
+                   BETWEEN t-interval '30 minutes' AND t+interval '2 minutes'),
+             totals AS (SELECT {DAY} AS day,serial,sum(watts*hours)/1000 AS kwh
+             FROM readings GROUP BY 1,2) """
+    plot("Estimated daily production by inverter",daily+
+         'SELECT day AS "time",serial AS metric,kwh AS value FROM totals ORDER BY 1,2',
+         0,28,12,8,unit="kwatth",digits=2,note="Integrates last reported watts. Legacy readings lack freshness information.",
+         bars=True,stack=True)["timeFrom"]="14d"
+    plot("Daily yield relative to median",daily+""" ,med AS (
+         SELECT day,percentile_cont(0.5) WITHIN GROUP (ORDER BY kwh) AS typical
+         FROM totals GROUP BY day HAVING count(*)>=4)
+         SELECT day AS "time",serial AS metric,100*kwh/nullif(typical,0) AS value
+         FROM totals JOIN med USING(day) ORDER BY 1,2""",12,28,12,8,unit="percent",
+         note="100% is the median. Different orientations, shading and missing reports can explain a low result.")["timeFrom"]="14d"
+    plot("Inverter temperatures · where available",f"""SELECT {BIN} AS "time",key AS metric,
+         avg((value->>'temperature')::float8) AS value FROM solar
+         CROSS JOIN LATERAL jsonb_each(details) WHERE $__timeFilter(ts)
+         AND value->>'temperature' IS NOT NULL GROUP BY 1,2 ORDER BY 1,2""",
+         0,36,24,8,unit="celsius",digits=1)
+    save("panels.json",board)
+
+
+def alerts():
+    rules = []
+    def rule(uid,title,sql,delay,summary):
+        data = [dict(refId="A",relativeTimeRange={"from":600,"to":0},datasourceUid=DS["uid"],
+                     model=dict(refId="A",datasource=DS,rawQuery=True,rawSql=sql,
+                                format="table",intervalMs=1000,maxDataPoints=43200)),
+                dict(refId="B",relativeTimeRange={"from":0,"to":0},datasourceUid="__expr__",
+                     model=dict(refId="B",type="threshold",expression="A",
+                                datasource={"type":"__expr__","uid":"__expr__"},
+                                conditions=[dict(evaluator=dict(type="gt",params=[0]),
+                                operator=dict(type="and"),query=dict(params=["B"]),
+                                reducer=dict(type="last",params=[]),type="query")]))]
+        rules.append(dict(uid="solar-"+uid,title=title,condition="B",data=data,
+                          noDataState="OK",execErrState="Error",annotations=dict(summary=summary),
+                          labels=dict(system="enphase"),**{"for":delay}))
+    rule("offline","No gateway samples",
+         "SELECT (NOT EXISTS(SELECT 1 FROM solar WHERE ts>now()-interval '5 minutes'))::int AS value",
+         "0s","No samples in five minutes. Check collector, gateway connectivity and authentication.")
+    rule("meter","Household measurements missing",
+         """SELECT (home IS NULL OR grid IS NULL)::int AS value FROM solar
+         WHERE ts>now()-interval '3 minutes' ORDER BY ts DESC LIMIT 1""","5m",
+         "Production is arriving without household or grid power.")
+    rule("reports","Inverter report missing",
+         """SELECT serial, (pv>=240 AND ts>now()-interval '3 minutes' AND NOT fresh)::int AS value
+         FROM solar_live""","5m","Check inverter {{ $labels.serial }}. No fresh report during production.")
+    rule("yield","Inverter below 70% of median",
+         "SELECT serial,coalesce(performance<70,false)::int AS value FROM solar_live",
+         "45m","Check shading and orientation for {{ $labels.serial }} before assuming a fault.")
+    rule("token","Enphase token expires within 30 days",
+         "SELECT coalesce(expires<now()+interval '30 days',false)::int AS value FROM solar_config",
+         "0s","Renew the Enphase owner token and redeploy the collector.")
+    save("provisioning/alerting/solar.json",dict(apiVersion=1,groups=[
+        dict(orgId=1,name="Solar monitoring",folder="Enphase",interval="1m",rules=rules)]))
+
+
+if __name__ == "__main__":
+    overview()
+    energy()
+    roof()
+    alerts()
