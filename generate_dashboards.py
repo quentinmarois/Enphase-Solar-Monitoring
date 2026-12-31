@@ -7,8 +7,7 @@ TZ = "Europe/Paris"
 PAGES = [("enphase-solar", "Overview"), ("solar-energy", "Energy"),
          ("solar-panels", "Panels")]
 COLORS = {"Solar": "green", "Home": "blue", "Direct": "teal", "Import": "orange",
-          "Export": "purple", "Solar → home": "teal", "Grid → home": "orange",
-          "Solar → grid": "purple", "Self-consumption": "teal", "Independence": "blue"}
+          "Export": "purple", "Self-consumption": "teal", "Independence": "blue"}
 TODAY = "date_trunc('day',now(),'Europe/Paris')"
 SAMPLES = "solar_samples($__timeFrom(),least(now(),$__timeTo()))"
 LIVE = " FROM solar WHERE ts>now()-interval '3 minutes' ORDER BY ts DESC LIMIT 1"
@@ -68,22 +67,32 @@ def plot(title, query, x, y, w, h, kind="timeseries", unit="watt", digits=0,
     return p
 
 
-def strip(title, query, y, unit, digits, note="", h=4):
-    p = plot(title,query,0,y,24,h,"stat",unit,digits,note)
-    p["options"].update(textMode="value_and_name", orientation="horizontal",
-                        colorMode="background", backgroundDisplayMode="gradient")
+def card(title, sql, column, y, unit, digits, note="", hue="blue"):
+    # Give each reading its own cell so Grafana cannot stack fields in thin rows.
+    p = plot(title,sql,column*4,y,4,4,"stat",unit,digits,note,hue)
+    p["options"]["text"] = {"valueSize":36}
     return p
+
+
+def energy_cards(label, source, duration, y):
+    for i,(name,col) in enumerate(ENERGY):
+        card(name+" · "+label, f"SELECT sum({col}*hours)/1000 FROM {source}",
+             i,y,"suffix: kWh",2,DESCRIPTION,COLORS[name])
+    card("Coverage · "+label,
+         f"SELECT 100*sum(hours)*3600/nullif(extract(epoch FROM {duration}),0) FROM {source}",
+         5,y,"percent",1,"Measured share of elapsed time. Gaps over three minutes are excluded.")
 
 
 def thresholds(*levels):
     return dict(mode="absolute", steps=[dict(value=n,color=c) for n,c in levels])
 
 
-ENERGY = """sum(pv*hours)/1000 AS "Solar",sum(home*hours)/1000 AS "Home",
- sum(direct*hours)/1000 AS "Direct",sum(bought*hours)/1000 AS "Import",
- sum(sold*hours)/1000 AS "Export" """
-RATIOS = """100*sum(direct*hours)/nullif(sum(pv*hours) FILTER(WHERE direct IS NOT NULL),0) AS "Self-consumption",
- 100*sum(direct*hours)/nullif(sum(home*hours),0) AS "Independence" """
+ENERGY = [("Solar","pv"),("Home","home"),("Direct","direct"),("Import","bought"),("Export","sold")]
+SHARES = [
+    ("Self-consumption", "100*sum(direct*hours)/nullif(sum(pv*hours) FILTER(WHERE direct IS NOT NULL),0)"),
+    ("Independence", "100*sum(direct*hours)/nullif(sum(home*hours),0)"),
+]
+RATIOS = ", ".join(f'{expr} AS "{name}"' for name,expr in SHARES)
 DAY = "date_trunc('day',t,'Europe/Paris')"
 BOUGHT = "CASE WHEN grid IS NOT NULL THEN greatest(0,grid) END"
 SOLD = "CASE WHEN grid IS NOT NULL THEN greatest(0,-grid) END"
@@ -91,13 +100,17 @@ SOLD = "CASE WHEN grid IS NOT NULL THEN greatest(0,-grid) END"
 
 def overview():
     start(0,"now/d")
-    for i,(name,col) in enumerate([("Solar","pv"),("Home","home"),("Import",BOUGHT),("Export",SOLD)]):
-        plot(name+" now","SELECT "+col+LIVE,i*6,0,6,4,"stat",color=COLORS[name])
-    strip("Live power flows",f"""SELECT direct AS "Solar → home", {BOUGHT} AS "Grid → home",
-          {SOLD} AS "Solar → grid" """+LIVE,4,"watt",0,"Live cards expire after three minutes.")
+    for i,(name,col) in enumerate(ENERGY):
+        expr = {"bought":BOUGHT, "sold":SOLD}.get(col,col)
+        card(name+" · now","SELECT "+expr+LIVE,i,0,"suffix: W",0,
+             "Latest measurement. Cleared after three minutes.",COLORS[name])
+    age = card("Last reading","SELECT extract(epoch FROM now()-max(ts))::float8 FROM solar",
+               5,0,"s",0,"Elapsed time since the collector saved a sample.")
+    age["fieldConfig"]["defaults"].update(color={"mode":"thresholds"},
+        thresholds=thresholds((None,"blue"),(180,"orange"),(300,"red")))
     plot("Power balance · selected range",f"""SELECT {BIN} AS "time",avg(pv) AS "Solar",
           avg(home) AS "Home",avg({BOUGHT}) AS "Import",avg({SOLD}) AS "Export"
-          FROM solar WHERE $__timeFilter(ts) GROUP BY 1 ORDER BY 1""",0,8,15,9)
+          FROM solar WHERE $__timeFilter(ts) GROUP BY 1 ORDER BY 1""",0,4,16,9)
     graph = plot("Live energy flow", """WITH s AS (SELECT * """+LIVE+""")
         SELECT id,source,target,round(w)::text || ' W' AS mainstat,
           least(10,1+w/350) AS thickness,color
@@ -105,7 +118,7 @@ def overview():
           ('direct','pv','load',direct,'#32C4AA'),
           ('import','grid','load',grid,'#FF9830'),
           ('export','pv','grid',-grid,'#B877D9')
-        ) e(id,source,target,w,color) WHERE w>0""",15,8,9,9,"nodeGraph","none")
+        ) e(id,source,target,w,color) WHERE w>0""",16,4,8,9,"nodeGraph","none")
     graph["targets"][0]["refId"] = "edges"
     graph["targets"].append(dict(refId="nodes",datasource=DS,rawQuery=True,format="table",
         rawSql="""WITH s AS (SELECT * """+LIVE+""")
@@ -115,21 +128,18 @@ def overview():
           ('grid',CASE WHEN grid<0 THEN 'Export' WHEN grid>0 THEN 'Import' ELSE 'Grid' END,
           abs(grid),CASE WHEN grid<0 THEN '#B877D9' ELSE '#FF9830' END)
         ) n(id,title,w,color) WHERE w IS NOT NULL"""))
-    strip("Today · energy","SELECT "+ENERGY+f" FROM solar_samples({TODAY},now())",
-          17,"kwatth",2,DESCRIPTION)
-    strip("Today · solar use and data quality","SELECT "+RATIOS+
-          f""",100*sum(hours)*3600/nullif(extract(epoch FROM now()-{TODAY}),0) AS "Coverage"
-          FROM solar_samples({TODAY},now())""",21,"percent",1,
-          "Self-consumption = direct / solar. Independence = direct / home. Coverage = measured time since Paris midnight.")
+    today = f"solar_samples({TODAY},now())"
+    energy_cards("today",today,f"now()-{TODAY}",13)
+    for i,(name,expr) in enumerate(SHARES):
+        card(name+" · today","SELECT "+expr+" FROM "+today,4+i,17,"percent",1,
+             "Direct use / production" if i==0 else "Direct use / household consumption",COLORS[name])
     plot("Daily production · gateway counter",f"""SELECT date_trunc('day',ts,'Europe/Paris') AS "time",
           (max(lifetime_wh)-min(lifetime_wh))/1000 AS "Solar" FROM solar
           WHERE $__timeFilter(ts) GROUP BY 1 HAVING count(lifetime_wh)>1 ORDER BY 1""",
-          0,25,16,8,unit="kwatth",digits=2,bars=True,
+          0,17,16,8,unit="kwatth",digits=2,bars=True,
           note="Observed counter range per day. Resets and partial days affect totals.")["timeFrom"]="30d"
-    plot("Last stored reading","SELECT extract(epoch FROM now()-max(ts))::float8 FROM solar",
-         16,25,8,4,"stat","s",color="blue")
     plot("Owner token remaining","SELECT extract(epoch FROM expires-now())/86400 FROM solar_config",
-         16,29,8,4,"stat","d",color="blue",note="Expiry claim only. Blank for tokens without exp.")
+         16,21,8,4,"stat","d",color="blue",note="Expiry claim only. Blank for tokens without exp.")
     save("dashboard.json", board)
 
 
@@ -139,7 +149,7 @@ def energy():
         query="day,month,year",current=dict(text="day",value="day"),
         options=[dict(text=v,value=v,selected=v=="day") for v in ("day","month","year")])]}
     period = "date_trunc(${period:sqlstring},t,'Europe/Paris')"
-    strip("Selected range · measured energy","SELECT "+ENERGY+" FROM "+SAMPLES,0,"kwatth",2,DESCRIPTION)
+    energy_cards("range",SAMPLES,"least(now(),$__timeTo())-$__timeFrom()::timestamptz",0)
     for i,(title,expr,label) in enumerate([("Where production went","sold","Export"),
                                            ("What powered the home","bought","Import")]):
         plot(title,f"""SELECT {period} AS "time",sum(direct*hours)/1000 AS "Direct",

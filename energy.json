@@ -15,7 +15,7 @@
     {
       "id": 1,
       "type": "stat",
-      "title": "Selected range · measured energy",
+      "title": "Solar · range",
       "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -24,7 +24,7 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 24,
+        "w": 4,
         "h": 4
       },
       "targets": [
@@ -35,7 +35,7 @@
             "uid": "solar-db"
           },
           "rawQuery": true,
-          "rawSql": "SELECT sum(pv*hours)/1000 AS \"Solar\",sum(home*hours)/1000 AS \"Home\",\n sum(direct*hours)/1000 AS \"Direct\",sum(bought*hours)/1000 AS \"Import\",\n sum(sold*hours)/1000 AS \"Export\"  FROM solar_samples($__timeFrom(),least(now(),$__timeTo()))",
+          "rawSql": "SELECT sum(pv*hours)/1000 FROM solar_samples($__timeFrom(),least(now(),$__timeTo()))",
           "format": "table"
         }
       ],
@@ -48,103 +48,314 @@
           "values": false
         },
         "graphMode": "none",
-        "textMode": "value_and_name",
-        "colorMode": "background",
+        "textMode": "value",
+        "colorMode": "value",
         "justifyMode": "center",
         "wideLayout": false,
-        "orientation": "horizontal",
-        "backgroundDisplayMode": "gradient"
+        "text": {
+          "valueSize": 36
+        }
       },
       "fieldConfig": {
         "defaults": {
-          "unit": "kwatth",
+          "unit": "suffix: kWh",
           "decimals": 2,
           "noValue": "—",
           "color": {
-            "mode": "palette-classic"
+            "mode": "fixed",
+            "fixedColor": "green"
           }
         },
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Solar"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "green"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Home"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "blue"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Direct"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "teal"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Import"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "orange"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Export"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "purple"
-                }
-              }
-            ]
-          }
-        ]
+        "overrides": []
       }
     },
     {
       "id": 2,
+      "type": "stat",
+      "title": "Home · range",
+      "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT sum(home*hours)/1000 FROM solar_samples($__timeFrom(),least(now(),$__timeTo()))",
+          "format": "table"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: kWh",
+          "decimals": 2,
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Direct · range",
+      "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT sum(direct*hours)/1000 FROM solar_samples($__timeFrom(),least(now(),$__timeTo()))",
+          "format": "table"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: kWh",
+          "decimals": 2,
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "teal"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Import · range",
+      "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT sum(bought*hours)/1000 FROM solar_samples($__timeFrom(),least(now(),$__timeTo()))",
+          "format": "table"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: kWh",
+          "decimals": 2,
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "Export · range",
+      "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT sum(sold*hours)/1000 FROM solar_samples($__timeFrom(),least(now(),$__timeTo()))",
+          "format": "table"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "suffix: kWh",
+          "decimals": 2,
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Coverage · range",
+      "description": "Measured share of elapsed time. Gaps over three minutes are excluded.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT 100*sum(hours)*3600/nullif(extract(epoch FROM least(now(),$__timeTo())-$__timeFrom()::timestamptz),0) FROM solar_samples($__timeFrom(),least(now(),$__timeTo()))",
+          "format": "table"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "noValue": "—",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 7,
       "type": "timeseries",
       "title": "Where production went",
       "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
@@ -237,7 +448,7 @@
       }
     },
     {
-      "id": 3,
+      "id": 8,
       "type": "timeseries",
       "title": "What powered the home",
       "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
@@ -330,7 +541,7 @@
       }
     },
     {
-      "id": 4,
+      "id": 9,
       "type": "timeseries",
       "title": "Solar use and independence",
       "description": "",
@@ -352,7 +563,7 @@
             "uid": "solar-db"
           },
           "rawQuery": true,
-          "rawSql": "SELECT date_trunc(${period:sqlstring},t,'Europe/Paris') AS \"time\",100*sum(direct*hours)/nullif(sum(pv*hours) FILTER(WHERE direct IS NOT NULL),0) AS \"Self-consumption\",\n 100*sum(direct*hours)/nullif(sum(home*hours),0) AS \"Independence\"  FROM solar_samples($__timeFrom(),least(now(),$__timeTo())) GROUP BY 1 ORDER BY 1",
+          "rawSql": "SELECT date_trunc(${period:sqlstring},t,'Europe/Paris') AS \"time\",100*sum(direct*hours)/nullif(sum(pv*hours) FILTER(WHERE direct IS NOT NULL),0) AS \"Self-consumption\", 100*sum(direct*hours)/nullif(sum(home*hours),0) AS \"Independence\" FROM solar_samples($__timeFrom(),least(now(),$__timeTo())) GROUP BY 1 ORDER BY 1",
           "format": "time_series"
         }
       ],
@@ -423,7 +634,7 @@
       }
     },
     {
-      "id": 5,
+      "id": 10,
       "type": "timeseries",
       "title": "Production versus previous calendar period",
       "description": "Previous calendar bucket in this range. The first and last may be partial.",
@@ -501,7 +712,7 @@
       }
     },
     {
-      "id": 6,
+      "id": 11,
       "type": "timeseries",
       "title": "Daily time with surplus",
       "description": "Thresholds overlap. Time may be discontinuous.",
@@ -563,7 +774,7 @@
       }
     },
     {
-      "id": 7,
+      "id": 12,
       "type": "barchart",
       "title": "Typical surplus by hour · Paris",
       "description": "",
@@ -620,7 +831,7 @@
       }
     },
     {
-      "id": 8,
+      "id": 13,
       "type": "table",
       "title": "Best one-hour start times · 1 kW appliance",
       "description": "Models adding 1 kW for one hour, capped at measured surplus. Requires 95% coverage of each hour.",
@@ -660,7 +871,7 @@
       }
     },
     {
-      "id": 9,
+      "id": 14,
       "type": "timeseries",
       "title": "Data coverage by day",
       "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
@@ -723,7 +934,7 @@
       }
     },
     {
-      "id": 10,
+      "id": 15,
       "type": "table",
       "title": "Solar · hourly mean watts by day",
       "description": "Paris hours. Latest 90 observed days. Repeated autumn hours are combined.",
@@ -808,7 +1019,7 @@
       }
     },
     {
-      "id": 11,
+      "id": 16,
       "type": "table",
       "title": "Home · hourly mean watts by day",
       "description": "Paris hours. Latest 90 observed days. Repeated autumn hours are combined.",
