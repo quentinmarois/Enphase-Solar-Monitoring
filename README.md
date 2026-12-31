@@ -4,16 +4,13 @@
 
 Use the full repository as a Git stack with `compose.yaml` at its root. The collector builds from ./collector and the database and Grafana mount files from the checkout. The Pi must have access to those paths and to 10.1.40.3. Skip setup.sh when using Dockhand.
 
-All storage uses bind mounts. Before first deployment, prepare the directories on the Pi. If you change ENPHASE_DATA_DIR in Dockhand, use the same absolute path below.
+All storage uses bind mounts under ENPHASE_DATA_DIR (default /srv/enphase) or the checkout. The network-isolated grafana-init service runs once as root to make the Grafana data and plugins directories writable by the image's grafana user. Exit code 0 means success. Grafana runs as its normal user.
 
-```bash
-sudo install -d -m 700 /srv/enphase/postgres
-sudo install -d -m 750 -o 472 -g 0 /srv/enphase/grafana
-```
+Connect your reverse proxy to the existing external network `frontend_network` and set its upstream to `http://enphase-grafana:3000`. No ports are published on the Pi. Grafana, PostgreSQL and the collector share the internal backend. Only the collector joins the project default bridge for outbound gateway access.
 
 1. Sign in at https://entrez.enphaseenergy.com/ with the system owner account. Generate a local access token for the gateway serial number.
 2. Set stack environment variables using .env.example as a template. Paste the raw token into ENVOY_TOKEN without a Bearer prefix. Generate three distinct random passwords for DB_PASSWORD (PostgreSQL), VIEW_PASSWORD (Grafana database reader) and ADMIN_PASSWORD (initial Grafana admin). ENVOY_HOST defaults to 10.1.40.3.
-3. Deploy and look for `Saved PV=` in the collector logs. Open http://PI-IP:3000 and log in as admin with ADMIN_PASSWORD. Keep Grafana on the trusted LAN. The gateway client accepts its self-signed certificate without verifying its identity.
+3. Deploy and look for `Saved PV=` in the collector logs. Open the reverse proxy URL and log in as admin with ADMIN_PASSWORD. Keep Grafana on the trusted LAN. The gateway client accepts its self-signed certificate without verifying its identity.
 
 ## What to expect
 

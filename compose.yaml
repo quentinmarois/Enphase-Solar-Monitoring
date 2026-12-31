@@ -1,6 +1,7 @@
 services:
   db:
     image: postgres:17-alpine
+    networks: [backend]
     restart: unless-stopped
     environment:
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
@@ -15,6 +16,8 @@ services:
       retries: 20
   collector:
     build: ./collector
+    # The internal backend has no route to the LAN gateway.
+    networks: [backend, default]
     restart: unless-stopped
     depends_on:
       db:
@@ -25,14 +28,31 @@ services:
       PGPASSWORD: ${DB_PASSWORD}
       ENVOY_HOST: ${ENVOY_HOST:-10.1.40.3}
       ENVOY_TOKEN: ${ENVOY_TOKEN:?Set ENVOY_TOKEN}
+  grafana-init:
+    image: grafana/grafana:latest
+    user: "0:0"
+    network_mode: none
+    restart: "no"
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        mkdir -p /var/lib/grafana/plugins
+        chown grafana /var/lib/grafana /var/lib/grafana/plugins
+        chmod u+rwx /var/lib/grafana /var/lib/grafana/plugins
+    volumes:
+      - ${ENPHASE_DATA_DIR:-/srv/enphase}/grafana:/var/lib/grafana
   grafana:
     image: grafana/grafana:latest
+    networks:
+      frontend_network:
+        aliases: [enphase-grafana]
+      backend: {}
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
-    ports:
-      - "3000:3000"
+      grafana-init:
+        condition: service_completed_successfully
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD}
       VIEW_PASSWORD: ${VIEW_PASSWORD}
@@ -41,3 +61,9 @@ services:
       - ${ENPHASE_DATA_DIR:-/srv/enphase}/grafana:/var/lib/grafana
       - ./provisioning:/etc/grafana/provisioning:ro
       - ./dashboard.json:/etc/solar/dashboard.json:ro
+
+networks:
+  frontend_network:
+    external: true
+  backend:
+    internal: true
