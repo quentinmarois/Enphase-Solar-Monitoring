@@ -35,7 +35,14 @@ Estimates use elapsed time between readings and exclude gaps over three minutes.
 
 ### Alert rules
 
-In Grafana, check Alerting → Alert rules → Enphase. Five rules check for five minutes without samples, missing household measurements, stale or absent inverter reports during production, output below 70% of the median for 45 minutes and token expiry within 30 days when available. A sampling outage can also indicate a collector failure. Set a contact point and notification policy matching `system=enphase` for external delivery. No recipient is provisioned.
+In Grafana, check Alerting → Alert rules → Enphase. All four rules run every minute and carry the label `system=enphase`.
+
+- No gateway samples for five minutes.
+- Total production below 10 W for 24 consecutive hours. Any reading of 10 W or more resets the window. A gap of five minutes or more requires a new 24 hours of coverage. The rule uses stored history, including readings before a Grafana restart. This can flag a production outage without identifying the cause.
+- Missing or stale inverter reports during production.
+- Owner token expiry within 30 days when the expiration date is available.
+
+Restart Grafana after syncing the provisioning files. Provisioning removes the old household measurement and relative inverter performance alerts. The panel map still shows relative performance.
 
 Run `python generate_dashboards.py` after changing the generator. Commit the generated JSON files together with the source. Run `python -m unittest -v` for offline tests. On the Docker host with the updated collector running, `python3 test_dashboards.py --sql` runs the dashboard and alert queries read-only as viewer over the last two hours.
 

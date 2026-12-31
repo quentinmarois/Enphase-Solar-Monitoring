@@ -1,5 +1,6 @@
 """Offline checks plus optional SQL validation through the running PostgreSQL container."""
 import json
+import sqlite3
 from pathlib import Path
 import subprocess
 import sys
@@ -13,7 +14,8 @@ def read(name):
 
 
 boards = [read(f+".json") for f in ("dashboard","energy","panels")]
-rules = read("provisioning/alerting/solar.json")["groups"][0]["rules"]
+provisioning = read("provisioning/alerting/solar.json")
+rules = provisioning["groups"][0]["rules"]
 
 
 class DashboardTests(unittest.TestCase):
@@ -55,10 +57,41 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(len([p for p in boards[2]["panels"] if p["type"]=="stat"]),8)
 
     def test_alerts(self):
-        self.assertEqual(len(set(rule["uid"] for rule in rules)),5)
+        self.assertEqual({rule["uid"] for rule in rules},
+                         {"solar-offline","solar-reports","solar-token","solar-low-production"})
+        self.assertEqual({r["uid"] for r in provisioning["deleteRules"]},
+                         {"solar-meter","solar-yield"})
         for rule in rules:
+            self.assertEqual(rule["labels"]["system"],"enphase")
             self.assertEqual(rule["condition"],rule["data"][1]["refId"])
             self.assertEqual(rule["data"][0]["datasourceUid"],"solar-db")
+
+    def test_low_production(self):
+        rule = next(r for r in rules if r["uid"]=="solar-low-production")
+        self.assertEqual(rule["for"],"0s")
+        # Use seconds and a fixed clock to exercise the generated window query offline.
+        sql = (rule["data"][0]["model"]["rawSql"].replace("now()", "86400")
+               .replace("interval '24 hours'", "86400").replace("interval '5 minutes'", "300"))
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        db.execute("CREATE TABLE solar(ts INTEGER PRIMARY KEY,pv REAL NOT NULL)")
+        def result():
+            return db.execute(sql).fetchone()[0]
+        self.assertEqual(result(),0)
+        db.executemany("INSERT INTO solar VALUES (?,9.99)",[(t,) for t in range(60,86401,60)])
+        self.assertEqual(result(),0)
+        db.execute("INSERT INTO solar VALUES (0,0),(-60,500)")
+        self.assertEqual(result(),1)
+        db.execute("UPDATE solar SET pv=10 WHERE ts=43200")
+        self.assertEqual(result(),0)
+        db.execute("UPDATE solar SET pv=0")
+        db.execute("DELETE FROM solar WHERE ts BETWEEN 60 AND 180")
+        self.assertEqual(result(),1)
+        db.execute("DELETE FROM solar WHERE ts=240")
+        self.assertEqual(result(),0)
+        db.execute("INSERT INTO solar VALUES (240,0)")
+        db.execute("DELETE FROM solar WHERE ts>86100")
+        self.assertEqual(result(),0)
 
     def test_mapping(self):
         self.assertEqual(layout(""),[])

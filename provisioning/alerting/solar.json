@@ -1,5 +1,15 @@
 {
   "apiVersion": 1,
+  "deleteRules": [
+    {
+      "orgId": 1,
+      "uid": "solar-meter"
+    },
+    {
+      "orgId": 1,
+      "uid": "solar-yield"
+    }
+  ],
   "groups": [
     {
       "orgId": 1,
@@ -84,14 +94,14 @@
           "for": "0s"
         },
         {
-          "uid": "solar-meter",
-          "title": "Household measurements missing",
+          "uid": "solar-low-production",
+          "title": "Solar production below 10 W for 24 hours",
           "condition": "B",
           "data": [
             {
               "refId": "A",
               "relativeTimeRange": {
-                "from": 600,
+                "from": 86700,
                 "to": 0
               },
               "datasourceUid": "solar-db",
@@ -102,7 +112,7 @@
                   "uid": "solar-db"
                 },
                 "rawQuery": true,
-                "rawSql": "SELECT (home IS NULL OR grid IS NULL)::int AS value FROM solar\n         WHERE ts>now()-interval '3 minutes' ORDER BY ts DESC LIMIT 1",
+                "rawSql": "WITH readings AS (\n             SELECT ts,pv,lead(ts,1,now()) OVER (ORDER BY ts) AS next_ts\n             FROM solar WHERE ts BETWEEN now()-interval '24 hours'-interval '5 minutes' AND now()\n         )\n         SELECT CASE WHEN min(ts)<=now()-interval '24 hours'\n                       AND max(pv)<10\n                       AND max(next_ts-ts)<interval '5 minutes'\n                     THEN 1 ELSE 0 END AS value\n         FROM readings WHERE next_ts>now()-interval '24 hours'",
                 "format": "table",
                 "intervalMs": 1000,
                 "maxDataPoints": 43200
@@ -152,12 +162,12 @@
           "noDataState": "OK",
           "execErrState": "Error",
           "annotations": {
-            "summary": "Production is arriving without household or grid power."
+            "summary": "Total solar output stayed below 10 W for 24 hours. Check the Q Relay, microinverters and production meter."
           },
           "labels": {
             "system": "enphase"
           },
-          "for": "5m"
+          "for": "0s"
         },
         {
           "uid": "solar-reports",
@@ -234,82 +244,6 @@
             "system": "enphase"
           },
           "for": "5m"
-        },
-        {
-          "uid": "solar-yield",
-          "title": "Inverter below 70% of median",
-          "condition": "B",
-          "data": [
-            {
-              "refId": "A",
-              "relativeTimeRange": {
-                "from": 600,
-                "to": 0
-              },
-              "datasourceUid": "solar-db",
-              "model": {
-                "refId": "A",
-                "datasource": {
-                  "type": "grafana-postgresql-datasource",
-                  "uid": "solar-db"
-                },
-                "rawQuery": true,
-                "rawSql": "SELECT serial,coalesce(performance<70,false)::int AS value FROM solar_live",
-                "format": "table",
-                "intervalMs": 1000,
-                "maxDataPoints": 43200
-              }
-            },
-            {
-              "refId": "B",
-              "relativeTimeRange": {
-                "from": 0,
-                "to": 0
-              },
-              "datasourceUid": "__expr__",
-              "model": {
-                "refId": "B",
-                "type": "threshold",
-                "expression": "A",
-                "datasource": {
-                  "type": "__expr__",
-                  "uid": "__expr__"
-                },
-                "conditions": [
-                  {
-                    "evaluator": {
-                      "type": "gt",
-                      "params": [
-                        0
-                      ]
-                    },
-                    "operator": {
-                      "type": "and"
-                    },
-                    "query": {
-                      "params": [
-                        "B"
-                      ]
-                    },
-                    "reducer": {
-                      "type": "last",
-                      "params": []
-                    },
-                    "type": "query"
-                  }
-                ]
-              }
-            }
-          ],
-          "noDataState": "OK",
-          "execErrState": "Error",
-          "annotations": {
-            "summary": "Check shading and orientation for {{ $labels.serial }} before assuming a fault."
-          },
-          "labels": {
-            "system": "enphase"
-          },
-          "for": "45m"
         },
         {
           "uid": "solar-token",

@@ -255,8 +255,8 @@ def roof():
 
 def alerts():
     rules = []
-    def rule(uid,title,sql,delay,summary):
-        data = [dict(refId="A",relativeTimeRange={"from":600,"to":0},datasourceUid=DS["uid"],
+    def rule(uid,title,sql,delay,summary,lookback=600):
+        data = [dict(refId="A",relativeTimeRange={"from":lookback,"to":0},datasourceUid=DS["uid"],
                      model=dict(refId="A",datasource=DS,rawQuery=True,rawSql=sql,
                                 format="table",intervalMs=1000,maxDataPoints=43200)),
                 dict(refId="B",relativeTimeRange={"from":0,"to":0},datasourceUid="__expr__",
@@ -271,20 +271,28 @@ def alerts():
     rule("offline","No gateway samples",
          "SELECT (NOT EXISTS(SELECT 1 FROM solar WHERE ts>now()-interval '5 minutes'))::int AS value",
          "0s","No samples in five minutes. Check collector, gateway connectivity and authentication.")
-    rule("meter","Household measurements missing",
-         """SELECT (home IS NULL OR grid IS NULL)::int AS value FROM solar
-         WHERE ts>now()-interval '3 minutes' ORDER BY ts DESC LIMIT 1""","5m",
-         "Production is arriving without household or grid power.")
+    # Include the last sample at or before the window start. A monitoring
+    # outage must not count as evidence that the array was producing zero.
+    rule("low-production","Solar production below 10 W for 24 hours",
+         """WITH readings AS (
+             SELECT ts,pv,lead(ts,1,now()) OVER (ORDER BY ts) AS next_ts
+             FROM solar WHERE ts BETWEEN now()-interval '24 hours'-interval '5 minutes' AND now()
+         )
+         SELECT CASE WHEN min(ts)<=now()-interval '24 hours'
+                       AND max(pv)<10
+                       AND max(next_ts-ts)<interval '5 minutes'
+                     THEN 1 ELSE 0 END AS value
+         FROM readings WHERE next_ts>now()-interval '24 hours'""",
+         "0s","Total solar output stayed below 10 W for 24 hours. Check the Q Relay, microinverters and production meter.",
+         lookback=86700)
     rule("reports","Inverter report missing",
          """SELECT serial, (pv>=240 AND ts>now()-interval '3 minutes' AND NOT fresh)::int AS value
          FROM solar_live""","5m","Check inverter {{ $labels.serial }}. No fresh report during production.")
-    rule("yield","Inverter below 70% of median",
-         "SELECT serial,coalesce(performance<70,false)::int AS value FROM solar_live",
-         "45m","Check shading and orientation for {{ $labels.serial }} before assuming a fault.")
     rule("token","Enphase token expires within 30 days",
          "SELECT coalesce(expires<now()+interval '30 days',false)::int AS value FROM solar_config",
          "0s","Renew the Enphase owner token and redeploy the collector.")
-    save("provisioning/alerting/solar.json",dict(apiVersion=1,groups=[
+    save("provisioning/alerting/solar.json",dict(apiVersion=1,
+        deleteRules=[dict(orgId=1,uid=uid) for uid in ("solar-meter","solar-yield")],groups=[
         dict(orgId=1,name="Solar monitoring",folder="Enphase",interval="1m",rules=rules)]))
 
 
