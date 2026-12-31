@@ -67,10 +67,10 @@ def plot(title, query, x, y, w, h, kind="timeseries", unit="watt", digits=0,
     return p
 
 
-def card(title, sql, column, y, unit, digits, note="", hue="blue"):
+def card(title, sql, column, y, unit, digits, note="", hue="blue", width=4):
     # Give each reading its own cell so Grafana cannot stack fields in thin rows.
-    p = plot(title,sql,column*4,y,4,4,"stat",unit,digits,note,hue)
-    p["options"]["text"] = {"valueSize":36}
+    p = plot(title,sql,column*width,y,width,4,"stat",unit,digits,note,hue)
+    p["options"]["text"] = {"valueSize":48 if width==6 else 36}
     return p
 
 
@@ -100,14 +100,9 @@ SOLD = "CASE WHEN grid IS NOT NULL THEN greatest(0,-grid) END"
 
 def overview():
     start(0,"now/d")
-    for i,(name,col) in enumerate(ENERGY):
-        expr = {"bought":BOUGHT, "sold":SOLD}.get(col,col)
+    for i,(name,expr) in enumerate([("Solar","pv"),("Home","home"),("Import",BOUGHT),("Export",SOLD)]):
         card(name+" · now","SELECT "+expr+LIVE,i,0,"suffix: W",0,
-             "Latest measurement. Cleared after three minutes.",COLORS[name])
-    age = card("Last reading","SELECT extract(epoch FROM now()-max(ts))::float8 FROM solar",
-               5,0,"s",0,"Elapsed time since the collector saved a sample.")
-    age["fieldConfig"]["defaults"].update(color={"mode":"thresholds"},
-        thresholds=thresholds((None,"blue"),(180,"orange"),(300,"red")))
+             "Latest measurement. Cleared after three minutes.",COLORS[name],width=6)
     plot("Power balance · selected range",f"""SELECT {BIN} AS "time",avg(pv) AS "Solar",
           avg(home) AS "Home",avg({BOUGHT}) AS "Import",avg({SOLD}) AS "Export"
           FROM solar WHERE $__timeFilter(ts) GROUP BY 1 ORDER BY 1""",0,4,16,9)
@@ -138,8 +133,12 @@ def overview():
           WHERE $__timeFilter(ts) GROUP BY 1 HAVING count(lifetime_wh)>1 ORDER BY 1""",
           0,17,16,8,unit="kwatth",digits=2,bars=True,
           note="Observed counter range per day. Resets and partial days affect totals.")["timeFrom"]="30d"
-    plot("Owner token remaining","SELECT extract(epoch FROM expires-now())/86400 FROM solar_config",
-         16,21,8,4,"stat","d",color="blue",note="Expiry claim only. Blank for tokens without exp.")
+    age = card("Last reading","SELECT extract(epoch FROM now()-max(ts))::float8 FROM solar",
+               4,21,"s",0,"Elapsed time since the collector saved a sample.")
+    age["fieldConfig"]["defaults"].update(color={"mode":"thresholds"},
+        thresholds=thresholds((None,"blue"),(180,"orange"),(300,"red")))
+    card("Owner token remaining","SELECT extract(epoch FROM expires-now())/86400 FROM solar_config",
+         5,21,"d",0,"Expiry claim only. Blank for tokens without exp.")
     save("dashboard.json", board)
 
 
@@ -149,7 +148,7 @@ def energy():
         query="day,month,year",current=dict(text="day",value="day"),
         options=[dict(text=v,value=v,selected=v=="day") for v in ("day","month","year")])]}
     period = "date_trunc(${period:sqlstring},t,'Europe/Paris')"
-    energy_cards("range",SAMPLES,"least(now(),$__timeTo())-$__timeFrom()::timestamptz",0)
+    energy_cards("selected range",SAMPLES,"least(now(),$__timeTo())-$__timeFrom()::timestamptz",0)
     for i,(title,expr,label) in enumerate([("Where production went","sold","Export"),
                                            ("What powered the home","bought","Import")]):
         plot(title,f"""SELECT {period} AS "time",sum(direct*hours)/1000 AS "Direct",

@@ -15,7 +15,7 @@
     {
       "id": 1,
       "type": "stat",
-      "title": "Solar · range",
+      "title": "Solar · selected range",
       "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -72,7 +72,7 @@
     {
       "id": 2,
       "type": "stat",
-      "title": "Home · range",
+      "title": "Home · selected range",
       "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -129,7 +129,7 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "Direct · range",
+      "title": "Direct · selected range",
       "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -186,7 +186,7 @@
     {
       "id": 4,
       "type": "stat",
-      "title": "Import · range",
+      "title": "Import · selected range",
       "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -243,7 +243,7 @@
     {
       "id": 5,
       "type": "stat",
-      "title": "Export · range",
+      "title": "Export · selected range",
       "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
@@ -300,7 +300,7 @@
     {
       "id": 6,
       "type": "stat",
-      "title": "Coverage · range",
+      "title": "Coverage · selected range",
       "description": "Measured share of elapsed time. Gaps over three minutes are excluded.",
       "datasource": {
         "type": "grafana-postgresql-datasource",

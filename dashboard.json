@@ -24,7 +24,7 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 4,
+        "w": 6,
         "h": 4
       },
       "targets": [
@@ -53,7 +53,7 @@
         "justifyMode": "center",
         "wideLayout": false,
         "text": {
-          "valueSize": 36
+          "valueSize": 48
         }
       },
       "fieldConfig": {
@@ -79,9 +79,9 @@
         "uid": "solar-db"
       },
       "gridPos": {
-        "x": 4,
+        "x": 6,
         "y": 0,
-        "w": 4,
+        "w": 6,
         "h": 4
       },
       "targets": [
@@ -110,7 +110,7 @@
         "justifyMode": "center",
         "wideLayout": false,
         "text": {
-          "valueSize": 36
+          "valueSize": 48
         }
       },
       "fieldConfig": {
@@ -129,63 +129,6 @@
     {
       "id": 3,
       "type": "stat",
-      "title": "Direct · now",
-      "description": "Latest measurement. Cleared after three minutes.",
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "solar-db"
-      },
-      "gridPos": {
-        "x": 8,
-        "y": 0,
-        "w": 4,
-        "h": 4
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "grafana-postgresql-datasource",
-            "uid": "solar-db"
-          },
-          "rawQuery": true,
-          "rawSql": "SELECT direct FROM solar WHERE ts>now()-interval '3 minutes' ORDER BY ts DESC LIMIT 1",
-          "format": "table"
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "graphMode": "none",
-        "textMode": "value",
-        "colorMode": "value",
-        "justifyMode": "center",
-        "wideLayout": false,
-        "text": {
-          "valueSize": 36
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "suffix: W",
-          "decimals": 0,
-          "noValue": "—",
-          "color": {
-            "mode": "fixed",
-            "fixedColor": "teal"
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 4,
-      "type": "stat",
       "title": "Import · now",
       "description": "Latest measurement. Cleared after three minutes.",
       "datasource": {
@@ -195,7 +138,7 @@
       "gridPos": {
         "x": 12,
         "y": 0,
-        "w": 4,
+        "w": 6,
         "h": 4
       },
       "targets": [
@@ -224,7 +167,7 @@
         "justifyMode": "center",
         "wideLayout": false,
         "text": {
-          "valueSize": 36
+          "valueSize": 48
         }
       },
       "fieldConfig": {
@@ -241,7 +184,7 @@
       }
     },
     {
-      "id": 5,
+      "id": 4,
       "type": "stat",
       "title": "Export · now",
       "description": "Latest measurement. Cleared after three minutes.",
@@ -250,9 +193,9 @@
         "uid": "solar-db"
       },
       "gridPos": {
-        "x": 16,
+        "x": 18,
         "y": 0,
-        "w": 4,
+        "w": 6,
         "h": 4
       },
       "targets": [
@@ -281,7 +224,7 @@
         "justifyMode": "center",
         "wideLayout": false,
         "text": {
-          "valueSize": 36
+          "valueSize": 48
         }
       },
       "fieldConfig": {
@@ -298,80 +241,7 @@
       }
     },
     {
-      "id": 6,
-      "type": "stat",
-      "title": "Last reading",
-      "description": "Elapsed time since the collector saved a sample.",
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "solar-db"
-      },
-      "gridPos": {
-        "x": 20,
-        "y": 0,
-        "w": 4,
-        "h": 4
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "grafana-postgresql-datasource",
-            "uid": "solar-db"
-          },
-          "rawQuery": true,
-          "rawSql": "SELECT extract(epoch FROM now()-max(ts))::float8 FROM solar",
-          "format": "table"
-        }
-      ],
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "graphMode": "none",
-        "textMode": "value",
-        "colorMode": "value",
-        "justifyMode": "center",
-        "wideLayout": false,
-        "text": {
-          "valueSize": 36
-        }
-      },
-      "fieldConfig": {
-        "defaults": {
-          "unit": "s",
-          "decimals": 0,
-          "noValue": "—",
-          "color": {
-            "mode": "thresholds"
-          },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "value": null,
-                "color": "blue"
-              },
-              {
-                "value": 180,
-                "color": "orange"
-              },
-              {
-                "value": 300,
-                "color": "red"
-              }
-            ]
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 7,
+      "id": 5,
       "type": "timeseries",
       "title": "Power balance · selected range",
       "description": "",
@@ -494,7 +364,7 @@
       }
     },
     {
-      "id": 8,
+      "id": 6,
       "type": "nodeGraph",
       "title": "Live energy flow",
       "description": "",
@@ -544,7 +414,7 @@
       }
     },
     {
-      "id": 9,
+      "id": 7,
       "type": "stat",
       "title": "Solar · today",
       "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
@@ -601,7 +471,7 @@
       }
     },
     {
-      "id": 10,
+      "id": 8,
       "type": "stat",
       "title": "Home · today",
       "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
@@ -658,7 +528,7 @@
       }
     },
     {
-      "id": 11,
+      "id": 9,
       "type": "stat",
       "title": "Direct · today",
       "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
@@ -715,7 +585,7 @@
       }
     },
     {
-      "id": 12,
+      "id": 10,
       "type": "stat",
       "title": "Import · today",
       "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
@@ -772,7 +642,7 @@
       }
     },
     {
-      "id": 13,
+      "id": 11,
       "type": "stat",
       "title": "Export · today",
       "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
@@ -829,7 +699,7 @@
       }
     },
     {
-      "id": 14,
+      "id": 12,
       "type": "stat",
       "title": "Coverage · today",
       "description": "Measured share of elapsed time. Gaps over three minutes are excluded.",
@@ -886,7 +756,7 @@
       }
     },
     {
-      "id": 15,
+      "id": 13,
       "type": "stat",
       "title": "Self-consumption · today",
       "description": "Direct use / production",
@@ -943,7 +813,7 @@
       }
     },
     {
-      "id": 16,
+      "id": 14,
       "type": "stat",
       "title": "Independence · today",
       "description": "Direct use / household consumption",
@@ -1000,7 +870,7 @@
       }
     },
     {
-      "id": 17,
+      "id": 15,
       "type": "timeseries",
       "title": "Daily production · gateway counter",
       "description": "Observed counter range per day. Resets and partial days affect totals.",
@@ -1079,7 +949,80 @@
       "timeFrom": "30d"
     },
     {
-      "id": 18,
+      "id": 16,
+      "type": "stat",
+      "title": "Last reading",
+      "description": "Elapsed time since the collector saved a sample.",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "solar-db"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 21,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "solar-db"
+          },
+          "rawQuery": true,
+          "rawSql": "SELECT extract(epoch FROM now()-max(ts))::float8 FROM solar",
+          "format": "table"
+        }
+      ],
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "textMode": "value",
+        "colorMode": "value",
+        "justifyMode": "center",
+        "wideLayout": false,
+        "text": {
+          "valueSize": 36
+        }
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "decimals": 0,
+          "noValue": "—",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "blue"
+              },
+              {
+                "value": 180,
+                "color": "orange"
+              },
+              {
+                "value": 300,
+                "color": "red"
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 17,
       "type": "stat",
       "title": "Owner token remaining",
       "description": "Expiry claim only. Blank for tokens without exp.",
@@ -1088,9 +1031,9 @@
         "uid": "solar-db"
       },
       "gridPos": {
-        "x": 16,
+        "x": 20,
         "y": 21,
-        "w": 8,
+        "w": 4,
         "h": 4
       },
       "targets": [
@@ -1117,7 +1060,10 @@
         "textMode": "value",
         "colorMode": "value",
         "justifyMode": "center",
-        "wideLayout": false
+        "wideLayout": false,
+        "text": {
+          "valueSize": 36
+        }
       },
       "fieldConfig": {
         "defaults": {
