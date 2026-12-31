@@ -66,32 +66,67 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(rule["condition"],rule["data"][1]["refId"])
             self.assertEqual(rule["data"][0]["datasourceUid"],"solar-db")
 
-    def test_low_production(self):
+    def test_array_outage(self):
         rule = next(r for r in rules if r["uid"]=="solar-low-production")
-        self.assertEqual(rule["for"],"0s")
-        # Use seconds and a fixed clock to exercise the generated window query offline.
-        sql = (rule["data"][0]["model"]["rawSql"].replace("now()", "86400")
-               .replace("interval '24 hours'", "86400").replace("interval '5 minutes'", "300"))
+        self.assertEqual(rule["for"],"30m")
+        self.assertEqual(rule["notification_settings"]["receiver"],"marois_solar_all")
+        sql = (rule["data"][0]["model"]["rawSql"]
+               .replace("extract(hour FROM now() AT TIME ZONE 'Europe/Paris')",":hour")
+               .replace("now()", "3600").replace("interval '3 minutes'", "180"))
         db = sqlite3.connect(":memory:")
         self.addCleanup(db.close)
-        db.execute("CREATE TABLE solar(ts INTEGER PRIMARY KEY,pv REAL NOT NULL)")
-        def result():
-            return db.execute(sql).fetchone()[0]
+        db.execute("CREATE TABLE solar_live(serial TEXT,ts INTEGER,pv REAL,fresh INTEGER)")
+        def result(hour=14):
+            return db.execute(sql,{"hour":hour}).fetchone()[0]
         self.assertEqual(result(),0)
-        db.executemany("INSERT INTO solar VALUES (?,9.99)",[(t,) for t in range(60,86401,60)])
+        db.executemany("INSERT INTO solar_live VALUES (?,3540,9.99,0)",[(i,) for i in range(7)])
         self.assertEqual(result(),0)
-        db.execute("INSERT INTO solar VALUES (0,0),(-60,500)")
-        self.assertEqual(result(),1)
-        db.execute("UPDATE solar SET pv=10 WHERE ts=43200")
+        db.execute("INSERT INTO solar_live VALUES ('7',3540,9.99,0)")
+        self.assertEqual([result(h) for h in (9,10,14,15,16,23)],[0,1,1,1,0,0])
+        db.execute("UPDATE solar_live SET fresh=1 WHERE serial='7'")
         self.assertEqual(result(),0)
-        db.execute("UPDATE solar SET pv=0")
-        db.execute("DELETE FROM solar WHERE ts BETWEEN 60 AND 180")
-        self.assertEqual(result(),1)
-        db.execute("DELETE FROM solar WHERE ts=240")
+        db.execute("UPDATE solar_live SET fresh=0,pv=10")
         self.assertEqual(result(),0)
-        db.execute("INSERT INTO solar VALUES (240,0)")
-        db.execute("DELETE FROM solar WHERE ts>86100")
+        db.execute("UPDATE solar_live SET pv=0,ts=3420")
         self.assertEqual(result(),0)
+
+    def test_cached_reports(self):
+        # Exercise the generated window queries with SQLite JSON and seconds.
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        db.execute("CREATE TABLE solar(ts INTEGER,inverters TEXT,details TEXT)")
+        def sample(ts,reported,watts):
+            info = {"42":{"last_report_date":reported,"temperature":8}}
+            db.execute("INSERT INTO solar VALUES (?,?,?)",
+                       (ts,json.dumps({"42":watts}),json.dumps(info)))
+        def query(title):
+            panel = next(p for p in boards[2]["panels"] if p["title"].startswith(title))
+            sql = (panel["targets"][0]["rawSql"]
+                .replace("::timestamptz","").replace("::float8","").replace("to_timestamp(","(")
+                .replace("$__timeFrom()","86000").replace("$__timeTo()","92000").replace("now()","92000")
+                .replace("interval '30 minutes'","1800").replace("interval '3 minutes'","180")
+                .replace("interval '2 minutes'","120").replace("extract(epoch FROM elapsed)","elapsed")
+                .replace("LATERAL jsonb_each(details) AS d(serial,info)","json_each(details) AS d")
+                .replace("ts,segment,serial,","ts,segment,d.key AS serial,")
+                .replace("info->>","d.value->>").replace("inverters->>serial","json_extract(inverters,'$.'||d.key)*1.0"))
+            for col in ("a","b"):
+                sql = sql.replace(f"date_trunc('day',{col},'Europe/Paris')",f"({col}/86400)*86400")
+            return db.execute(sql.replace("greatest(","max(").replace("least(","min(")).fetchall()
+
+        sample(86280,86280,300)
+        sample(86340,86280,15)
+        sample(86400,86280,15)
+        sample(86460,86460,0)
+        sample(86520,86460,15)
+        sample(87000,87000,150)
+        for t in range(87060,89100,60):
+            sample(t,87000,150)
+        sample(89100,89100,10)
+        sample(89160,None,100)
+        self.assertEqual(query("Last reported power"),
+                         [(86280,"42",300),(86460,"42",0),(87000,"42",150),(89100,"42",10)])
+        self.assertEqual(len(query("Inverter temperatures")),4)
+        self.assertEqual(query("Estimated daily"),[(0,"42",0.01),(86400,"42",0.005)])
 
     def test_mapping(self):
         self.assertEqual(layout(""),[])

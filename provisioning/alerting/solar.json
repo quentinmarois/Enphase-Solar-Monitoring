@@ -95,13 +95,13 @@
         },
         {
           "uid": "solar-low-production",
-          "title": "Solar production below 10 W for 24 hours",
+          "title": "All microinverters stopped reporting",
           "condition": "B",
           "data": [
             {
               "refId": "A",
               "relativeTimeRange": {
-                "from": 86700,
+                "from": 600,
                 "to": 0
               },
               "datasourceUid": "solar-db",
@@ -112,7 +112,7 @@
                   "uid": "solar-db"
                 },
                 "rawQuery": true,
-                "rawSql": "WITH readings AS (\n             SELECT ts,pv,lead(ts,1,now()) OVER (ORDER BY ts) AS next_ts\n             FROM solar WHERE ts BETWEEN now()-interval '24 hours'-interval '5 minutes' AND now()\n         )\n         SELECT CASE WHEN min(ts)<=now()-interval '24 hours'\n                       AND max(pv)<10\n                       AND max(next_ts-ts)<interval '5 minutes'\n                     THEN 1 ELSE 0 END AS value\n         FROM readings WHERE next_ts>now()-interval '24 hours'",
+                "rawSql": "SELECT CASE WHEN count(DISTINCT serial)=8\n                     AND min(ts)>now()-interval '3 minutes'\n                     AND max(pv)<10 AND count(*) FILTER (WHERE fresh)=0\n                     AND extract(hour FROM now() AT TIME ZONE 'Europe/Paris') BETWEEN 10 AND 15\n                   THEN 1 ELSE 0 END AS value\n            FROM solar_live",
                 "format": "table",
                 "intervalMs": 1000,
                 "maxDataPoints": 43200
@@ -162,12 +162,15 @@
           "noDataState": "OK",
           "execErrState": "Error",
           "annotations": {
-            "summary": "Total solar output stayed below 10 W for 24 hours. Check the Q Relay, microinverters and production meter."
+            "summary": "All eight microinverters lack fresh reports and solar output has stayed below 10 W for 30 minutes. Check the Q Relay and gateway events."
           },
           "labels": {
             "system": "enphase"
           },
-          "for": "0s"
+          "for": "30m",
+          "notification_settings": {
+            "receiver": "marois_solar_all"
+          }
         },
         {
           "uid": "solar-reports",

@@ -704,7 +704,7 @@
       "id": 9,
       "type": "table",
       "title": "Inverter reports · latest snapshot",
-      "description": "Blue tiles indicate no comparison. Missing electrical fields depend on gateway support. Raw counters are informational.",
+      "description": "Current values expire after 30 minutes. Last W and raw counters can be stale. Missing electrical fields depend on gateway support. Raw counters are informational.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -723,7 +723,7 @@
             "uid": "solar-db"
           },
           "rawQuery": true,
-          "rawSql": "SELECT slot AS \"Position\",serial AS \"Serial\",\n         CASE WHEN watts IS NULL THEN 'Missing' WHEN NOT fresh THEN 'Stale'\n         WHEN performance IS NULL THEN 'Low light' ELSE 'Reporting' END AS \"Status\",\n         round(watts) AS \"Last W\",round(performance) AS \"Median %\",\n         round(extract(epoch FROM now()-reported)/60,1) AS \"Age min\",\n         info->>'temperature' AS \"°C\", info->>'dc_voltage' AS \"DC V\", info->>'dc_current' AS \"DC A\",\n         info->>'ac_voltage' AS \"AC V\", info->>'ac_current' AS \"AC A\",info->>'ac_frequency' AS \"Hz\",\n         info->>'energy_today' AS \"Today (raw)\",info->>'lifetime_energy' AS \"Lifetime (raw)\"\n         FROM solar_live ORDER BY slot",
+          "rawSql": "SELECT slot AS \"Position\",serial AS \"Serial\",\n         CASE WHEN watts IS NULL THEN 'Missing' WHEN NOT fresh THEN 'Stale'\n         WHEN performance IS NULL THEN 'Low light' ELSE 'Reporting' END AS \"Status\",\n         CASE WHEN fresh THEN round(watts) END AS \"Current W\",\n         round(watts) AS \"Last W\",round(performance) AS \"Median %\",\n         round(extract(epoch FROM now()-reported)/60,1) AS \"Age min\",\n         CASE WHEN fresh THEN info->>'temperature' END AS \"°C\", CASE WHEN fresh THEN info->>'dc_voltage' END AS \"DC V\",\n         CASE WHEN fresh THEN info->>'dc_current' END AS \"DC A\",\n         CASE WHEN fresh THEN info->>'ac_voltage' END AS \"AC V\", CASE WHEN fresh THEN info->>'ac_current' END AS \"AC A\",\n         CASE WHEN fresh THEN info->>'ac_frequency' END AS \"Hz\",\n         info->>'energy_today' AS \"Today (raw)\",info->>'lifetime_energy' AS \"Lifetime (raw)\"\n         FROM solar_live ORDER BY slot",
           "format": "table"
         }
       ],
@@ -744,7 +744,7 @@
       "id": 10,
       "type": "timeseries",
       "title": "Last reported power by serial",
-      "description": "",
+      "description": "One point per inverter report at its original time. Gaps over 30 minutes are disconnected.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -763,7 +763,7 @@
             "uid": "solar-db"
           },
           "rawQuery": true,
-          "rawSql": "SELECT date_bin(greatest(interval '1 minute',$__interval_ms * interval '1 millisecond'),ts,timestamptz '2000-01-01') AS \"time\",key AS metric,\n         avg(value::float8) AS value FROM solar CROSS JOIN LATERAL jsonb_each_text(inverters)\n         WHERE $__timeFilter(ts) GROUP BY 1,2 ORDER BY 1,2",
+          "rawSql": "WITH polls AS (\n    SELECT ts,inverters,details,lag(ts) OVER (ORDER BY ts) AS previous\n    FROM solar WHERE ts BETWEEN $__timeFrom()::timestamptz-interval '30 minutes'\n                           AND $__timeTo()::timestamptz+interval '30 minutes'\n), snapshots AS (\n    SELECT *,count(*) FILTER (WHERE ts-previous>interval '3 minutes')\n             OVER (ORDER BY ts) AS segment FROM polls\n), candidates AS (\n    SELECT ts,segment,serial,to_timestamp((info->>'last_report_date')::float8) AS reported,\n           (inverters->>serial)::float8 AS watts,(info->>'temperature')::float8 AS temperature\n    FROM snapshots CROSS JOIN LATERAL jsonb_each(details) AS d(serial,info)\n), reports AS (\n    SELECT *,row_number() OVER (PARTITION BY serial,reported ORDER BY ts) AS copy_no\n    FROM candidates WHERE reported BETWEEN ts-interval '30 minutes' AND ts+interval '2 minutes'\n) SELECT reported AS \"time\",serial AS metric,watts AS value\n        FROM reports WHERE copy_no=1 AND reported BETWEEN $__timeFrom() AND $__timeTo()\n        ORDER BY 1,2",
           "format": "time_series"
         }
       ],
@@ -790,13 +790,14 @@
             "drawStyle": "line",
             "lineWidth": 2,
             "fillOpacity": 10,
-            "showPoints": "never",
+            "showPoints": "auto",
             "barAlignment": 1,
-            "spanNulls": false,
+            "spanNulls": 1800000,
             "stacking": {
               "mode": "none",
               "group": "A"
-            }
+            },
+            "insertNulls": 1800000
           }
         },
         "overrides": []
@@ -806,7 +807,7 @@
       "id": 11,
       "type": "timeseries",
       "title": "Estimated daily production by inverter",
-      "description": "Integrates last reported watts. Legacy readings lack freshness information.",
+      "description": "Uses consecutive timestamped reports up to 30 minutes apart. Excludes collector gaps over three minutes.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -825,7 +826,7 @@
             "uid": "solar-db"
           },
           "rawQuery": true,
-          "rawSql": "WITH readings AS (SELECT t,hours,key AS serial,value::float8 AS watts\n             FROM solar_samples($__timeFrom(),least(now(),$__timeTo())) CROSS JOIN LATERAL jsonb_each_text(inverters)\n             WHERE details IS NULL OR to_timestamp((details->key->>'last_report_date')::float8)\n                   BETWEEN t-interval '30 minutes' AND t+interval '2 minutes'),\n             totals AS (SELECT date_trunc('day',t,'Europe/Paris') AS day,serial,sum(watts*hours)/1000 AS kwh\n             FROM readings GROUP BY 1,2) SELECT day AS \"time\",serial AS metric,kwh AS value FROM totals ORDER BY 1,2",
+          "rawSql": "WITH polls AS (\n    SELECT ts,inverters,details,lag(ts) OVER (ORDER BY ts) AS previous\n    FROM solar WHERE ts BETWEEN $__timeFrom()::timestamptz-interval '30 minutes'\n                           AND $__timeTo()::timestamptz+interval '30 minutes'\n), snapshots AS (\n    SELECT *,count(*) FILTER (WHERE ts-previous>interval '3 minutes')\n             OVER (ORDER BY ts) AS segment FROM polls\n), candidates AS (\n    SELECT ts,segment,serial,to_timestamp((info->>'last_report_date')::float8) AS reported,\n           (inverters->>serial)::float8 AS watts,(info->>'temperature')::float8 AS temperature\n    FROM snapshots CROSS JOIN LATERAL jsonb_each(details) AS d(serial,info)\n), reports AS (\n    SELECT *,row_number() OVER (PARTITION BY serial,reported ORDER BY ts) AS copy_no\n    FROM candidates WHERE reported BETWEEN ts-interval '30 minutes' AND ts+interval '2 minutes'\n) , pairs AS (\n        SELECT serial,watts,reported,lead(reported) OVER w AS finish,\n               segment,lead(segment) OVER w AS next_segment\n        FROM reports WHERE copy_no=1\n        WINDOW w AS (PARTITION BY serial ORDER BY reported)\n    ), spans AS (\n        SELECT serial,watts,greatest(reported,$__timeFrom()) AS a,\n               least(finish,$__timeTo(),now()) AS b\n        FROM pairs WHERE finish-reported<=interval '30 minutes'\n          AND segment=next_segment AND watts IS NOT NULL\n    ), slices AS (\n        SELECT serial,watts,a,b,date_trunc('day',a,'Europe/Paris') AS day,\n               date_trunc('day',b,'Europe/Paris') AS last_day\n        FROM spans WHERE a<b\n    ), portions AS (\n        SELECT serial,watts,day,(CASE WHEN day=last_day THEN b ELSE last_day END)-a AS elapsed\n        FROM slices\n        UNION ALL\n        SELECT serial,watts,last_day,b-last_day FROM slices WHERE day<last_day AND b>last_day\n    ), totals AS (\n        SELECT day,serial,sum(watts*extract(epoch FROM elapsed))/3600000 AS kwh\n        FROM portions GROUP BY day,serial\n    ) SELECT day AS \"time\",serial AS metric,kwh AS value FROM totals ORDER BY 1,2",
           "format": "time_series"
         }
       ],
@@ -888,7 +889,7 @@
             "uid": "solar-db"
           },
           "rawQuery": true,
-          "rawSql": "WITH readings AS (SELECT t,hours,key AS serial,value::float8 AS watts\n             FROM solar_samples($__timeFrom(),least(now(),$__timeTo())) CROSS JOIN LATERAL jsonb_each_text(inverters)\n             WHERE details IS NULL OR to_timestamp((details->key->>'last_report_date')::float8)\n                   BETWEEN t-interval '30 minutes' AND t+interval '2 minutes'),\n             totals AS (SELECT date_trunc('day',t,'Europe/Paris') AS day,serial,sum(watts*hours)/1000 AS kwh\n             FROM readings GROUP BY 1,2)  ,med AS (\n         SELECT day,percentile_cont(0.5) WITHIN GROUP (ORDER BY kwh) AS typical\n         FROM totals GROUP BY day HAVING count(*)>=4)\n         SELECT day AS \"time\",serial AS metric,100*kwh/nullif(typical,0) AS value\n         FROM totals JOIN med USING(day) ORDER BY 1,2",
+          "rawSql": "WITH polls AS (\n    SELECT ts,inverters,details,lag(ts) OVER (ORDER BY ts) AS previous\n    FROM solar WHERE ts BETWEEN $__timeFrom()::timestamptz-interval '30 minutes'\n                           AND $__timeTo()::timestamptz+interval '30 minutes'\n), snapshots AS (\n    SELECT *,count(*) FILTER (WHERE ts-previous>interval '3 minutes')\n             OVER (ORDER BY ts) AS segment FROM polls\n), candidates AS (\n    SELECT ts,segment,serial,to_timestamp((info->>'last_report_date')::float8) AS reported,\n           (inverters->>serial)::float8 AS watts,(info->>'temperature')::float8 AS temperature\n    FROM snapshots CROSS JOIN LATERAL jsonb_each(details) AS d(serial,info)\n), reports AS (\n    SELECT *,row_number() OVER (PARTITION BY serial,reported ORDER BY ts) AS copy_no\n    FROM candidates WHERE reported BETWEEN ts-interval '30 minutes' AND ts+interval '2 minutes'\n) , pairs AS (\n        SELECT serial,watts,reported,lead(reported) OVER w AS finish,\n               segment,lead(segment) OVER w AS next_segment\n        FROM reports WHERE copy_no=1\n        WINDOW w AS (PARTITION BY serial ORDER BY reported)\n    ), spans AS (\n        SELECT serial,watts,greatest(reported,$__timeFrom()) AS a,\n               least(finish,$__timeTo(),now()) AS b\n        FROM pairs WHERE finish-reported<=interval '30 minutes'\n          AND segment=next_segment AND watts IS NOT NULL\n    ), slices AS (\n        SELECT serial,watts,a,b,date_trunc('day',a,'Europe/Paris') AS day,\n               date_trunc('day',b,'Europe/Paris') AS last_day\n        FROM spans WHERE a<b\n    ), portions AS (\n        SELECT serial,watts,day,(CASE WHEN day=last_day THEN b ELSE last_day END)-a AS elapsed\n        FROM slices\n        UNION ALL\n        SELECT serial,watts,last_day,b-last_day FROM slices WHERE day<last_day AND b>last_day\n    ), totals AS (\n        SELECT day,serial,sum(watts*extract(epoch FROM elapsed))/3600000 AS kwh\n        FROM portions GROUP BY day,serial\n    )  ,med AS (\n         SELECT day,percentile_cont(0.5) WITHIN GROUP (ORDER BY kwh) AS typical\n         FROM totals GROUP BY day HAVING count(*)>=4)\n         SELECT day AS \"time\",serial AS metric,100*kwh/nullif(typical,0) AS value\n         FROM totals JOIN med USING(day) ORDER BY 1,2",
           "format": "time_series"
         }
       ],
@@ -932,7 +933,7 @@
       "id": 13,
       "type": "timeseries",
       "title": "Inverter temperatures · where available",
-      "description": "",
+      "description": "One point per inverter report at its original time. Gaps over 30 minutes are disconnected.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -951,7 +952,7 @@
             "uid": "solar-db"
           },
           "rawQuery": true,
-          "rawSql": "SELECT date_bin(greatest(interval '1 minute',$__interval_ms * interval '1 millisecond'),ts,timestamptz '2000-01-01') AS \"time\",key AS metric,\n         avg((value->>'temperature')::float8) AS value FROM solar\n         CROSS JOIN LATERAL jsonb_each(details) WHERE $__timeFilter(ts)\n         AND value->>'temperature' IS NOT NULL GROUP BY 1,2 ORDER BY 1,2",
+          "rawSql": "WITH polls AS (\n    SELECT ts,inverters,details,lag(ts) OVER (ORDER BY ts) AS previous\n    FROM solar WHERE ts BETWEEN $__timeFrom()::timestamptz-interval '30 minutes'\n                           AND $__timeTo()::timestamptz+interval '30 minutes'\n), snapshots AS (\n    SELECT *,count(*) FILTER (WHERE ts-previous>interval '3 minutes')\n             OVER (ORDER BY ts) AS segment FROM polls\n), candidates AS (\n    SELECT ts,segment,serial,to_timestamp((info->>'last_report_date')::float8) AS reported,\n           (inverters->>serial)::float8 AS watts,(info->>'temperature')::float8 AS temperature\n    FROM snapshots CROSS JOIN LATERAL jsonb_each(details) AS d(serial,info)\n), reports AS (\n    SELECT *,row_number() OVER (PARTITION BY serial,reported ORDER BY ts) AS copy_no\n    FROM candidates WHERE reported BETWEEN ts-interval '30 minutes' AND ts+interval '2 minutes'\n) SELECT reported AS \"time\",serial AS metric,temperature AS value\n        FROM reports WHERE copy_no=1 AND reported BETWEEN $__timeFrom() AND $__timeTo()\n        ORDER BY 1,2",
           "format": "time_series"
         }
       ],
@@ -978,13 +979,14 @@
             "drawStyle": "line",
             "lineWidth": 2,
             "fillOpacity": 10,
-            "showPoints": "never",
+            "showPoints": "auto",
             "barAlignment": 1,
-            "spanNulls": false,
+            "spanNulls": 1800000,
             "stacking": {
               "mode": "none",
               "group": "A"
-            }
+            },
+            "insertNulls": 1800000
           }
         },
         "overrides": []

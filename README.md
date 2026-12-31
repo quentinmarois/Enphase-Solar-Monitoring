@@ -22,7 +22,9 @@ Sync the complete checkout in Dockhand, rebuild the collector and recreate Grafa
 
 The map displays last reported watts and percentage of the median of at least four fresh inverters. Green starts at 85%, orange at 70%, red below 70%. Blue means comparison is paused. Check the report table to distinguish low light from missing data. Compare like orientations. Partial shading can produce genuine differences.
 
-Estimates use elapsed time between readings and exclude gaps over three minutes. The most recent incomplete interval is excluded. Historical panel estimates assume old reports were current. New readings exclude reports over 30 minutes old from panel energy estimates. Optional temperatures, electrical readings, meter counters and report ages are available only from the upgraded collector when supplied by the gateway. Raw meter counters are stored by meter ID without assuming the wiring configuration.
+Estimates use elapsed time between readings and exclude gaps over three minutes. The most recent incomplete interval is excluded. The Panels table keeps Last W for diagnosis. Current W and live electrical and temperature readings require a gateway sample under three minutes old and a report under 30 minutes old.
+
+Power and temperature history use the first observation of each serial and report timestamp. Zero means measured zero. Missing timestamps, including legacy data without report details, are excluded. Panel kWh estimates apply each report's power until the next distinct report, excluding report gaps over 30 minutes and collector gaps over three minutes. The last report contributes only when the next one arrives. Optional temperatures, electrical readings, meter counters and report ages are available only from the upgraded collector when supplied by the gateway. Raw meter counters are stored by meter ID without assuming the wiring configuration.
 
 ## Alerts
 
@@ -38,11 +40,11 @@ Estimates use elapsed time between readings and exclude gaps over three minutes.
 In Grafana, check Alerting → Alert rules → Enphase. All four rules run every minute and carry the label `system=enphase`.
 
 - No gateway samples for five minutes.
-- Total production below 10 W for 24 consecutive hours. Any reading of 10 W or more resets the window. A gap of five minutes or more requires a new 24 hours of coverage. The rule uses stored history, including readings before a Grafana restart. This can flag a production outage without identifying the cause.
+- **All microinverters stopped reporting** replaces the 24-hour rule in place. From 10:00 until 16:00 on the Europe/Paris dashboard clock, the gateway sample must be under three minutes old, production below 10 W and all eight configured inverters stale or missing for 30 consecutive minutes. Reports become stale after 30 minutes, so cached reports normally trigger the alert about an hour after the last update. A fresh report, production of at least 10 W, loss of gateway updates or the end of the fixed window clears the condition. No site coordinates are used.
 - Missing or stale inverter reports during production.
 - Owner token expiry within 30 days when the expiration date is available.
 
-Restart Grafana after syncing the provisioning files. Provisioning removes the old household measurement and relative inverter performance alerts. The panel map still shows relative performance.
+Before upgrading, verify the Grafana contact point `marois_solar_all` exists. The array outage rule sends directly to it. The other rules retain policy routing. Sync the dashboards and provisioning files together and recreate Grafana. Provisioning removes the old household measurement and relative inverter performance alerts. The panel map still shows relative performance.
 
 Run `python generate_dashboards.py` after changing the generator. Commit the generated JSON files together with the source. Run `python -m unittest -v` for offline tests. On the Docker host with the updated collector running, `python3 test_dashboards.py --sql` runs the dashboard and alert queries read-only as viewer over the last two hours.
 

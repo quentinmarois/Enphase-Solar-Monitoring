@@ -202,6 +202,36 @@ def energy():
     save("energy.json",board)
 
 
+# Keep the earliest observation of each report. Later polls can repeat the
+# timestamp with different cached values. Track collector outages separately.
+REPORTS = """WITH polls AS (
+    SELECT ts,inverters,details,lag(ts) OVER (ORDER BY ts) AS previous
+    FROM solar WHERE ts BETWEEN $__timeFrom()::timestamptz-interval '30 minutes'
+                           AND $__timeTo()::timestamptz+interval '30 minutes'
+), snapshots AS (
+    SELECT *,count(*) FILTER (WHERE ts-previous>interval '3 minutes')
+             OVER (ORDER BY ts) AS segment FROM polls
+), candidates AS (
+    SELECT ts,segment,serial,to_timestamp((info->>'last_report_date')::float8) AS reported,
+           (inverters->>serial)::float8 AS watts,(info->>'temperature')::float8 AS temperature
+    FROM snapshots CROSS JOIN LATERAL jsonb_each(details) AS d(serial,info)
+), reports AS (
+    SELECT *,row_number() OVER (PARTITION BY serial,reported ORDER BY ts) AS copy_no
+    FROM candidates WHERE reported BETWEEN ts-interval '30 minutes' AND ts+interval '2 minutes'
+) """
+
+
+def report_plot(title, field, y, unit, digits):
+    panel = plot(title,REPORTS+f"""SELECT reported AS "time",serial AS metric,{field} AS value
+        FROM reports WHERE copy_no=1 AND reported BETWEEN $__timeFrom() AND $__timeTo()
+        ORDER BY 1,2""",0,y,24,8 if field=="temperature" else 9,unit=unit,digits=digits,
+        note="One point per inverter report at its original time. Gaps over 30 minutes are disconnected.")
+    # Inverters report at different seconds. Bridge interleaved samples only
+    # within the freshness window, and break even when all eight stop together.
+    panel["fieldConfig"]["defaults"]["custom"].update(
+        spanNulls=1800000,insertNulls=1800000,showPoints="auto")
+
+
 def roof():
     start(2,"now/d")
     for n in range(8):
@@ -219,25 +249,45 @@ def roof():
     plot("Inverter reports · latest snapshot","""SELECT slot AS "Position",serial AS "Serial",
          CASE WHEN watts IS NULL THEN 'Missing' WHEN NOT fresh THEN 'Stale'
          WHEN performance IS NULL THEN 'Low light' ELSE 'Reporting' END AS "Status",
+         CASE WHEN fresh THEN round(watts) END AS "Current W",
          round(watts) AS "Last W",round(performance) AS "Median %",
          round(extract(epoch FROM now()-reported)/60,1) AS "Age min",
-         info->>'temperature' AS "°C", info->>'dc_voltage' AS "DC V", info->>'dc_current' AS "DC A",
-         info->>'ac_voltage' AS "AC V", info->>'ac_current' AS "AC A",info->>'ac_frequency' AS "Hz",
+         CASE WHEN fresh THEN info->>'temperature' END AS "°C", CASE WHEN fresh THEN info->>'dc_voltage' END AS "DC V",
+         CASE WHEN fresh THEN info->>'dc_current' END AS "DC A",
+         CASE WHEN fresh THEN info->>'ac_voltage' END AS "AC V", CASE WHEN fresh THEN info->>'ac_current' END AS "AC A",
+         CASE WHEN fresh THEN info->>'ac_frequency' END AS "Hz",
          info->>'energy_today' AS "Today (raw)",info->>'lifetime_energy' AS "Lifetime (raw)"
          FROM solar_live ORDER BY slot""",0,10,24,9,"table","none",1,
-         "Blue tiles indicate no comparison. Missing electrical fields depend on gateway support. Raw counters are informational.")
-    plot("Last reported power by serial",f"""SELECT {BIN} AS "time",key AS metric,
-         avg(value::float8) AS value FROM solar CROSS JOIN LATERAL jsonb_each_text(inverters)
-         WHERE $__timeFilter(ts) GROUP BY 1,2 ORDER BY 1,2""",0,19,24,9)
-    daily = f"""WITH readings AS (SELECT t,hours,key AS serial,value::float8 AS watts
-             FROM {SAMPLES} CROSS JOIN LATERAL jsonb_each_text(inverters)
-             WHERE details IS NULL OR to_timestamp((details->key->>'last_report_date')::float8)
-                   BETWEEN t-interval '30 minutes' AND t+interval '2 minutes'),
-             totals AS (SELECT {DAY} AS day,serial,sum(watts*hours)/1000 AS kwh
-             FROM readings GROUP BY 1,2) """
+         "Current values expire after 30 minutes. Last W and raw counters can be stale. Missing electrical fields depend on gateway support. Raw counters are informational.")
+    report_plot("Last reported power by serial","watts",19,"watt",0)
+    # Integrate only completed report intervals, clipped to the selected
+    # range and split at local midnight. Never carry the final report forward.
+    daily = REPORTS+""", pairs AS (
+        SELECT serial,watts,reported,lead(reported) OVER w AS finish,
+               segment,lead(segment) OVER w AS next_segment
+        FROM reports WHERE copy_no=1
+        WINDOW w AS (PARTITION BY serial ORDER BY reported)
+    ), spans AS (
+        SELECT serial,watts,greatest(reported,$__timeFrom()) AS a,
+               least(finish,$__timeTo(),now()) AS b
+        FROM pairs WHERE finish-reported<=interval '30 minutes'
+          AND segment=next_segment AND watts IS NOT NULL
+    ), slices AS (
+        SELECT serial,watts,a,b,date_trunc('day',a,'Europe/Paris') AS day,
+               date_trunc('day',b,'Europe/Paris') AS last_day
+        FROM spans WHERE a<b
+    ), portions AS (
+        SELECT serial,watts,day,(CASE WHEN day=last_day THEN b ELSE last_day END)-a AS elapsed
+        FROM slices
+        UNION ALL
+        SELECT serial,watts,last_day,b-last_day FROM slices WHERE day<last_day AND b>last_day
+    ), totals AS (
+        SELECT day,serial,sum(watts*extract(epoch FROM elapsed))/3600000 AS kwh
+        FROM portions GROUP BY day,serial
+    ) """
     plot("Estimated daily production by inverter",daily+
          'SELECT day AS "time",serial AS metric,kwh AS value FROM totals ORDER BY 1,2',
-         0,28,12,8,unit="kwatth",digits=2,note="Integrates last reported watts. Legacy readings lack freshness information.",
+         0,28,12,8,unit="kwatth",digits=2,note="Uses consecutive timestamped reports up to 30 minutes apart. Excludes collector gaps over three minutes.",
          bars=True,stack=True)["timeFrom"]="14d"
     plot("Daily yield relative to median",daily+""" ,med AS (
          SELECT day,percentile_cont(0.5) WITHIN GROUP (ORDER BY kwh) AS typical
@@ -245,18 +295,14 @@ def roof():
          SELECT day AS "time",serial AS metric,100*kwh/nullif(typical,0) AS value
          FROM totals JOIN med USING(day) ORDER BY 1,2""",12,28,12,8,unit="percent",
          note="100% is the median. Different orientations, shading and missing reports can explain a low result.")["timeFrom"]="14d"
-    plot("Inverter temperatures · where available",f"""SELECT {BIN} AS "time",key AS metric,
-         avg((value->>'temperature')::float8) AS value FROM solar
-         CROSS JOIN LATERAL jsonb_each(details) WHERE $__timeFilter(ts)
-         AND value->>'temperature' IS NOT NULL GROUP BY 1,2 ORDER BY 1,2""",
-         0,36,24,8,unit="celsius",digits=1)
+    report_plot("Inverter temperatures · where available","temperature",36,"celsius",1)
     save("panels.json",board)
 
 
 def alerts():
     rules = []
-    def rule(uid,title,sql,delay,summary,lookback=600):
-        data = [dict(refId="A",relativeTimeRange={"from":lookback,"to":0},datasourceUid=DS["uid"],
+    def rule(uid,title,sql,delay,summary,receiver=None):
+        data = [dict(refId="A",relativeTimeRange={"from":600,"to":0},datasourceUid=DS["uid"],
                      model=dict(refId="A",datasource=DS,rawQuery=True,rawSql=sql,
                                 format="table",intervalMs=1000,maxDataPoints=43200)),
                 dict(refId="B",relativeTimeRange={"from":0,"to":0},datasourceUid="__expr__",
@@ -268,23 +314,21 @@ def alerts():
         rules.append(dict(uid="solar-"+uid,title=title,condition="B",data=data,
                           noDataState="OK",execErrState="Error",annotations=dict(summary=summary),
                           labels=dict(system="enphase"),**{"for":delay}))
+        if receiver:
+            rules[-1]["notification_settings"] = {"receiver":receiver}
     rule("offline","No gateway samples",
          "SELECT (NOT EXISTS(SELECT 1 FROM solar WHERE ts>now()-interval '5 minutes'))::int AS value",
          "0s","No samples in five minutes. Check collector, gateway connectivity and authentication.")
-    # Include the last sample at or before the window start. A monitoring
-    # outage must not count as evidence that the array was producing zero.
-    rule("low-production","Solar production below 10 W for 24 hours",
-         """WITH readings AS (
-             SELECT ts,pv,lead(ts,1,now()) OVER (ORDER BY ts) AS next_ts
-             FROM solar WHERE ts BETWEEN now()-interval '24 hours'-interval '5 minutes' AND now()
-         )
-         SELECT CASE WHEN min(ts)<=now()-interval '24 hours'
-                       AND max(pv)<10
-                       AND max(next_ts-ts)<interval '5 minutes'
-                     THEN 1 ELSE 0 END AS value
-         FROM readings WHERE next_ts>now()-interval '24 hours'""",
-         "0s","Total solar output stayed below 10 W for 24 hours. Check the Q Relay, microinverters and production meter.",
-         lookback=86700)
+    # Reuse the provisioned UID so upgrades replace the old 24-hour rule.
+    rule("low-production","All microinverters stopped reporting",
+         """SELECT CASE WHEN count(DISTINCT serial)=8
+                     AND min(ts)>now()-interval '3 minutes'
+                     AND max(pv)<10 AND count(*) FILTER (WHERE fresh)=0
+                     AND extract(hour FROM now() AT TIME ZONE 'Europe/Paris') BETWEEN 10 AND 15
+                   THEN 1 ELSE 0 END AS value
+            FROM solar_live""",
+         "30m","All eight microinverters lack fresh reports and solar output has stayed below 10 W for 30 minutes. Check the Q Relay and gateway events.",
+         receiver="marois_solar_all")
     rule("reports","Inverter report missing",
          """SELECT serial, (pv>=240 AND ts>now()-interval '3 minutes' AND NOT fresh)::int AS value
          FROM solar_live""","5m","Check inverter {{ $labels.serial }}. No fresh report during production.")
