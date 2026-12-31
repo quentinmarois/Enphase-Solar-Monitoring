@@ -1,5 +1,6 @@
 services:
   db:
+    container_name: enphase-db
     image: postgres:17-alpine
     networks: [backend]
     restart: unless-stopped
@@ -15,6 +16,7 @@ services:
       timeout: 4s
       retries: 20
   collector:
+    container_name: enphase-collector
     build: ./collector
     # The internal backend has no route to the LAN gateway.
     networks: [backend, default]
@@ -29,6 +31,7 @@ services:
       ENVOY_HOST: ${ENVOY_HOST:-10.1.40.3}
       ENVOY_TOKEN: ${ENVOY_TOKEN:?Set ENVOY_TOKEN}
   grafana-init:
+    container_name: enphase-grafana-init
     image: grafana/grafana:latest
     user: "0:0"
     network_mode: none
@@ -42,6 +45,7 @@ services:
     volumes:
       - ${ENPHASE_DATA_DIR:-/srv/enphase}/grafana:/var/lib/grafana
   grafana:
+    container_name: enphase-grafana
     image: grafana/grafana:latest
     networks:
       frontend_network:
@@ -54,6 +58,7 @@ services:
       grafana-init:
         condition: service_completed_successfully
     environment:
+      GF_SERVER_ROOT_URL: ${GF_SERVER_ROOT_URL}
       GF_SECURITY_ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD}
       VIEW_PASSWORD: ${VIEW_PASSWORD}
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/solar/dashboard.json
