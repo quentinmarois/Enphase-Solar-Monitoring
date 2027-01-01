@@ -161,6 +161,12 @@ def financial(board, card, plot, override):
          12,77,12,8,"table","none",1,"Assumes the same starting index. Readings are compared at local midnight. No adjustment to revenue.")
 
     panels = board["panels"]
+    # Grafana otherwise applies the panel's currency formatter to numeric-looking text.
+    for panel in panels:
+        for target in panel["targets"]:
+            for label in ("Year", "Period"):
+                if f'AS "{label}"' in target["rawSql"]:
+                    panel["fieldConfig"]["overrides"].append(override(label, unit="string"))
     sections = [p for p in panels if p["type"]=="row"][1:]
     for offset,row in reversed(list(enumerate(sections))):
         start = panels.index(row)+1

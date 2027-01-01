@@ -47,6 +47,22 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual((defaults["unit"],defaults["decimals"]),("suffix: W",0))
         self.assertNotIn("Live power flows",[p["title"] for p in boards[0]["panels"]])
 
+    def test_financial_year_labels(self):
+        labels = {}
+        for panel in all_panels(boards[3]):
+            for target in panel["targets"]:
+                for name in ("Year", "Period"):
+                    if f'AS "{name}"' in target["rawSql"]:
+                        config = panel["fieldConfig"]
+                        self.assertEqual(config["defaults"]["unit"], "currencyEUR")
+                        labels[panel["title"]] = name
+                        self.assertIn({"id":"unit", "value":"string"}, [
+                            prop for rule in config["overrides"]
+                            if rule["matcher"] == {"id":"byName", "options":name}
+                            for prop in rule["properties"]])
+        self.assertEqual(labels["Annual benefits"], "Period")
+        self.assertEqual(labels["Monthly benefit by year"], "Year")
+
     def test_layout(self):
         for board in boards:
             used = set()
