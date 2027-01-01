@@ -26,6 +26,29 @@ Estimates use elapsed time between readings and exclude gaps over three minutes.
 
 Power and temperature history use the first observation of each serial and report timestamp. Zero means measured zero. Missing timestamps, including legacy data without report details, are excluded. Panel kWh estimates apply each report's power until the next distinct report, excluding report gaps over 30 minutes and collector gaps over three minutes. The last report contributes only when the next one arrives. Optional temperatures, electrical readings, meter counters and report ages are available only from the upgraded collector when supplied by the gateway. Raw meter counters are stored by meter ID without assuming the wiring configuration.
 
+## Financial dashboard
+
+Sync the complete checkout in Dockhand, rebuild the collector and recreate both the collector and Grafana. Look for `Financial history and tariffs loaded.` in the collector log. Open **Financial** from any dashboard. The history, installation cost, meter baseline and tariffs are personal data in this checkout. Keep them private.
+
+### Change an electricity price
+
+Edit `collector/tariffs.csv`. Use a comma separator, ISO dates, a decimal point and euros per kWh. For example, to change only the import rate on 15 March 2027, add this row.
+
+```csv
+2027-03-15,import,0.1985,confirmed
+```
+
+Use `export` for the resale rate. Each direction keeps its price until its next row, starting at midnight Paris time. To correct a price, edit its row or insert the actual start date. To correct only a limited period, include a row restoring the following price. Keep an initial rate for each direction by 7 September 2022. Use `estimated` for assumptions and `confirmed` for known prices. Future dates are supported. Each direction can have one flat rate per day.
+
+Sync the CSV and recreate the collector to reload it. The file replaces the tariff schedule in one transaction. Duplicate dates for the same direction or invalid prices roll back the import. Check the log and the **Tariff history** table. Energy readings stay unchanged. Choose **historical** to apply dated prices or **current** to revalue all periods at today's prices.
+
+### How to read the estimates
+
+- The top row always covers the installation lifetime. Cost is €7,182.50 with no known subsidy. Fixed charges and maintenance are excluded. The chart uses monthly totals and a constant projected pace. The adjusted forecast adds the estimated December 2026 shortfall to 2026 for calculating that pace only. The outage started 6 December. Its end date is unknown.
+- Through December 2026, `collector/history.csv` contains 52 monthly records. Energy is spread evenly over eligible calendar days for partial ranges and tariff changes. Production and exports start 7 September 2022. Imports start 4 October 2022. Early self-use is unreliable. Bill comparisons exclude days without imports. The initial historical prices are estimates.
+- From 1 January 2027, hourly totals use the same time-weighted readings as Energy and exclude gaps over three minutes. The collector updates the current hour after each sample and catches up on restart. The range selects buckets by start time. Use whole hours or days. Metered hours help identify incomplete coverage. Raw meter counters are not used because their grid direction has not been verified.
+- The Linky index of 6,447 kWh is compared against exports through 31 December 2026, assuming a common starting point. The difference is shown separately. Export revenue uses Enphase totals. The load shifting estimate assumes all surplus could replace purchases at the same rates.
+
 ## Alerts
 
 ### Cloudflare Email Sending

@@ -64,6 +64,10 @@ async def main():
     import psycopg
     from psycopg.types.json import Jsonb
     from pyenphase import Envoy
+    if __package__:
+        from .finance import configure
+    else:
+        from finance import configure
 
     token = os.environ["ENVOY_TOKEN"].strip()
     order = layout(os.getenv("PANEL_ORDER", ""))
@@ -76,6 +80,12 @@ async def main():
                         THEN excluded.serials ELSE solar_config.serials END""",
                    (order, expiry(token)))
         order = db.execute("SELECT serials FROM solar_config WHERE id=1").fetchone()[0]
+    try:
+        with psycopg.connect(connect_timeout=10) as db:
+            configure(db)
+        print("Financial history and tariffs loaded.")
+    except Exception as exc:
+        print(f"Financial setup rolled back. Keeping previous prices. {exc}")
     while True:
         envoy = Envoy(os.environ["ENVOY_HOST"])
         stage = "gateway discovery"
@@ -98,6 +108,12 @@ async def main():
                     if not order and len(details) == 8:
                         db.execute("UPDATE solar_config SET serials=%s WHERE id=1",
                                    (sorted(details),))
+                # Commit telemetry first. A failed rollup catches up on the next sample.
+                try:
+                    with psycopg.connect(connect_timeout=10) as db:
+                        db.execute("SELECT refresh_solar_hour()")
+                except Exception as exc:
+                    print(f"Financial aggregation failed: {exc}")
                 if not order and len(details) == 8:
                     order = sorted(details)
                 print(f"Saved PV={pv} W, lifetime={wh} Wh, home={home}, "

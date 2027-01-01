@@ -13,7 +13,15 @@ def read(name):
     return json.loads(Path(name).read_text(encoding="utf-8"))
 
 
-boards = [read(f+".json") for f in ("dashboard","energy","panels")]
+boards = [read(f+".json") for f in ("dashboard","energy","panels","financial")]
+
+
+def all_panels(board):
+    for panel in board["panels"]:
+        yield panel
+        yield from panel.get("panels", [])
+
+
 provisioning = read("provisioning/alerting/solar.json")
 rules = provisioning["groups"][0]["rules"]
 
@@ -42,7 +50,11 @@ class DashboardTests(unittest.TestCase):
     def test_layout(self):
         for board in boards:
             used = set()
-            for p in board["panels"]:
+            items = list(all_panels(board))
+            self.assertEqual(len(items),len({p["id"] for p in items}))
+            for p in items:
+                if p["type"]=="row":
+                    continue
                 g = p["gridPos"]
                 self.assertLessEqual(g["x"]+g["w"],24)
                 for x in range(g["x"],g["x"]+g["w"]):
@@ -145,13 +157,15 @@ class DashboardTests(unittest.TestCase):
 
 
 def check_sql():
-    queries = [(p["title"],t["rawSql"]) for b in boards for p in b["panels"] for t in p["targets"]]
+    queries = [(p["title"],t["rawSql"]) for b in boards for p in all_panels(b) for t in p["targets"]]
     queries.extend((r["title"], r["data"][0]["model"]["rawSql"]) for r in rules)
     sql = ["BEGIN READ ONLY;", "SET LOCAL ROLE viewer;", "SET LOCAL statement_timeout='15s';"]
     for title,query in queries:
         query = (query.replace("$__timeFilter(ts)", "ts BETWEEN $__timeFrom() AND $__timeTo()")
                  .replace("$__timeFrom()", "(now()-interval '2 hours')").replace("$__timeTo()", "now()")
-                 .replace("$__interval_ms","60000").replace("${period:sqlstring}","'day'"))
+                 .replace("$__interval_ms","60000").replace("${period:sqlstring}","'day'")
+                 .replace("${grouping:sqlstring}","'month'").replace("${pricing:sqlstring}","'historical'")
+                 .replace("${projection:sqlstring}","'actual'"))
         sql.extend(["\\echo "+title, "SELECT count(*) FROM ("+query+") AS results;"])
     sql.append("ROLLBACK;")
     subprocess.run(["docker","exec","-i","enphase-db","psql","-X","-q","-U","postgres","-v","ON_ERROR_STOP=1"],

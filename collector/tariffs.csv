@@ -1,0 +1,5 @@
+effective_from,direction,eur_per_kwh,status
+2022-09-07,import,0.22,estimated
+2022-09-07,export,0.10,estimated
+2027-01-01,import,0.22,estimated
+2027-01-01,export,0.10,estimated

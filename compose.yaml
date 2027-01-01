@@ -24,6 +24,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    volumes:
+      - ./collector/tariffs.csv:/tariffs.csv:ro
     environment:
       PGHOST: db
       PGUSER: postgres
@@ -75,6 +77,7 @@ services:
       - ./dashboard.json:/etc/solar/dashboard.json:ro
       - ./energy.json:/etc/solar/energy.json:ro
       - ./panels.json:/etc/solar/panels.json:ro
+      - ./financial.json:/etc/solar/financial.json:ro
 
 networks:
   frontend_network:

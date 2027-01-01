@@ -1091,6 +1091,12 @@
       "title": "Panels",
       "url": "/d/solar-panels",
       "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "Financial",
+      "url": "/d/solar-financial",
+      "targetBlank": false
     }
   ]
 }

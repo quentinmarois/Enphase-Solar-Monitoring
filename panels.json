@@ -1005,6 +1005,12 @@
       "title": "Energy",
       "url": "/d/solar-energy",
       "targetBlank": false
+    },
+    {
+      "type": "link",
+      "title": "Financial",
+      "url": "/d/solar-financial",
+      "targetBlank": false
     }
   ]
 }

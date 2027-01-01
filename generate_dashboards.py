@@ -1,11 +1,11 @@
-"""Generate the three provisioned Grafana dashboards and alert rules. Run from repo root."""
+"""Generate the provisioned Grafana dashboards and alert rules. Run from repo root."""
 import json
 from pathlib import Path
 
 DS = {"type": "grafana-postgresql-datasource", "uid": "solar-db"}
 TZ = "Europe/Paris"
 PAGES = [("enphase-solar", "Overview"), ("solar-energy", "Energy"),
-         ("solar-panels", "Panels")]
+         ("solar-panels", "Panels"), ("solar-financial", "Financial")]
 COLORS = {"Solar": "green", "Home": "blue", "Direct": "teal", "Import": "orange",
           "Export": "purple", "Self-consumption": "teal", "Independence": "blue"}
 TODAY = "date_trunc('day',now(),'Europe/Paris')"
@@ -344,4 +344,8 @@ if __name__ == "__main__":
     overview()
     energy()
     roof()
+    from financial_dashboard import financial
+    start(3, "now-1y/M")
+    financial(board, card, plot, override)
+    save("financial.json", board)
     alerts()
