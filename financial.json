@@ -16,7 +16,7 @@
       "id": 1,
       "type": "stat",
       "title": "Investment",
-      "description": "Lifetime at selected prices. Through 2026 rates are estimates unless corrected. Self-use before 4 October 2022 is unreliable. No subsidy or maintenance assumed. Forecast uses the mean benefit of past calendar years from 2023 with all 12 months represented. Adjusted adds the estimated December 2026 shortfall only to the forecast pace. Weather, future prices and incomplete months affect this estimate.",
+      "description": "Lifetime at selected prices. Through 2026 rates are estimates unless corrected. Self-use before 4 October 2022 is unreliable. No subsidy or maintenance assumed. Forecast uses the mean benefit of past calendar years from 2023 with all 12 months represented. Weather, future prices and incomplete months affect this estimate.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -73,7 +73,7 @@
       "id": 2,
       "type": "stat",
       "title": "Lifetime benefit",
-      "description": "Lifetime at selected prices. Through 2026 rates are estimates unless corrected. Self-use before 4 October 2022 is unreliable. No subsidy or maintenance assumed. Forecast uses the mean benefit of past calendar years from 2023 with all 12 months represented. Adjusted adds the estimated December 2026 shortfall only to the forecast pace. Weather, future prices and incomplete months affect this estimate.",
+      "description": "Lifetime at selected prices. Through 2026 rates are estimates unless corrected. Self-use before 4 October 2022 is unreliable. No subsidy or maintenance assumed. Forecast uses the mean benefit of past calendar years from 2023 with all 12 months represented. Weather, future prices and incomplete months affect this estimate.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -130,7 +130,7 @@
       "id": 3,
       "type": "stat",
       "title": "Remaining",
-      "description": "Lifetime at selected prices. Through 2026 rates are estimates unless corrected. Self-use before 4 October 2022 is unreliable. No subsidy or maintenance assumed. Forecast uses the mean benefit of past calendar years from 2023 with all 12 months represented. Adjusted adds the estimated December 2026 shortfall only to the forecast pace. Weather, future prices and incomplete months affect this estimate.",
+      "description": "Lifetime at selected prices. Through 2026 rates are estimates unless corrected. Self-use before 4 October 2022 is unreliable. No subsidy or maintenance assumed. Forecast uses the mean benefit of past calendar years from 2023 with all 12 months represented. Weather, future prices and incomplete months affect this estimate.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -187,7 +187,7 @@
       "id": 4,
       "type": "stat",
       "title": "Recovered",
-      "description": "Lifetime at selected prices. Through 2026 rates are estimates unless corrected. Self-use before 4 October 2022 is unreliable. No subsidy or maintenance assumed. Forecast uses the mean benefit of past calendar years from 2023 with all 12 months represented. Adjusted adds the estimated December 2026 shortfall only to the forecast pace. Weather, future prices and incomplete months affect this estimate.",
+      "description": "Lifetime at selected prices. Through 2026 rates are estimates unless corrected. Self-use before 4 October 2022 is unreliable. No subsidy or maintenance assumed. Forecast uses the mean benefit of past calendar years from 2023 with all 12 months represented. Weather, future prices and incomplete months affect this estimate.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -244,7 +244,7 @@
       "id": 5,
       "type": "stat",
       "title": "Annual pace",
-      "description": "Lifetime at selected prices. Through 2026 rates are estimates unless corrected. Self-use before 4 October 2022 is unreliable. No subsidy or maintenance assumed. Forecast uses the mean benefit of past calendar years from 2023 with all 12 months represented. Adjusted adds the estimated December 2026 shortfall only to the forecast pace. Weather, future prices and incomplete months affect this estimate.",
+      "description": "Lifetime at selected prices. Through 2026 rates are estimates unless corrected. Self-use before 4 October 2022 is unreliable. No subsidy or maintenance assumed. Forecast uses the mean benefit of past calendar years from 2023 with all 12 months represented. Weather, future prices and incomplete months affect this estimate.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -263,7 +263,7 @@
             "uid": "solar-db"
           },
           "rawQuery": true,
-          "rawSql": "WITH december AS (\n SELECT extract(year from day) AS yr,sum(pv) AS production,sum(benefit) AS value_eur\n FROM solar_money(${pricing:sqlstring}) WHERE extract(month from day)=12 AND day<'2027-01-01' GROUP BY 1\n), loss AS (\n SELECT greatest(0,avg(p.production)-d.production) AS missing,\n        greatest(0,avg(p.production)-d.production)*d.value_eur/nullif(d.production,0) AS adjustment\n FROM december d JOIN december p ON p.yr<d.yr WHERE d.yr=2026\n GROUP BY d.production,d.value_eur\n), monthly AS (\n SELECT date_trunc('month',day::timestamp)::date AS m,sum(benefit) AS amount\n FROM solar_money(${pricing:sqlstring}) GROUP BY 1\n), annual AS (\n SELECT extract(year from m) AS yr,sum(amount) AS total FROM monthly\n WHERE m>=date '2023-01-01' AND m<date_trunc('year',now() AT TIME ZONE 'Europe/Paris')\n GROUP BY 1 HAVING count(amount)=12\n), forecast AS (\n SELECT 7182.50 AS investment,(SELECT sum(amount) FROM monthly) AS earned,\n        (SELECT avg(total + CASE WHEN yr=2026 AND ${projection:sqlstring}='adjusted'\n                    THEN adjustment ELSE 0 END) FROM annual CROSS JOIN loss) AS pace,\n        (now() AT TIME ZONE 'Europe/Paris')::date AS today\n), path AS (\n SELECT m,sum(amount) OVER (ORDER BY m) AS cumulative FROM monthly\n), result AS (\n SELECT *, CASE WHEN earned>=investment THEN (SELECT min(m) FROM path WHERE cumulative>=investment)\n        WHEN pace>0 THEN today+ceil((investment-earned)*365.2425/pace)::int END AS payoff\n FROM forecast\n) SELECT pace FROM result",
+          "rawSql": "WITH monthly AS (\n SELECT date_trunc('month',day::timestamp)::date AS m,sum(benefit) AS amount\n FROM solar_money(${pricing:sqlstring}) GROUP BY 1\n), annual AS (\n SELECT extract(year from m) AS yr,sum(amount) AS total FROM monthly\n WHERE m>=date '2023-01-01' AND m<date_trunc('year',now() AT TIME ZONE 'Europe/Paris')\n GROUP BY 1 HAVING count(amount)=12\n), forecast AS (\n SELECT 7182.50 AS investment,(SELECT sum(amount) FROM monthly) AS earned,\n        (SELECT avg(total) FROM annual) AS pace,\n        (now() AT TIME ZONE 'Europe/Paris')::date AS today\n), path AS (\n SELECT m,sum(amount) OVER (ORDER BY m) AS cumulative FROM monthly\n), result AS (\n SELECT *, CASE WHEN earned>=investment THEN (SELECT min(m) FROM path WHERE cumulative>=investment)\n        WHEN pace>0 THEN today+ceil((investment-earned)*365.2425/pace)::int END AS payoff\n FROM forecast\n) SELECT pace FROM result",
           "format": "table"
         }
       ],
@@ -301,7 +301,7 @@
       "id": 6,
       "type": "stat",
       "title": "Break-even",
-      "description": "Lifetime at selected prices. Through 2026 rates are estimates unless corrected. Self-use before 4 October 2022 is unreliable. No subsidy or maintenance assumed. Forecast uses the mean benefit of past calendar years from 2023 with all 12 months represented. Adjusted adds the estimated December 2026 shortfall only to the forecast pace. Weather, future prices and incomplete months affect this estimate.",
+      "description": "Lifetime at selected prices. Through 2026 rates are estimates unless corrected. Self-use before 4 October 2022 is unreliable. No subsidy or maintenance assumed. Forecast uses the mean benefit of past calendar years from 2023 with all 12 months represented. Weather, future prices and incomplete months affect this estimate.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -320,7 +320,7 @@
             "uid": "solar-db"
           },
           "rawQuery": true,
-          "rawSql": "WITH december AS (\n SELECT extract(year from day) AS yr,sum(pv) AS production,sum(benefit) AS value_eur\n FROM solar_money(${pricing:sqlstring}) WHERE extract(month from day)=12 AND day<'2027-01-01' GROUP BY 1\n), loss AS (\n SELECT greatest(0,avg(p.production)-d.production) AS missing,\n        greatest(0,avg(p.production)-d.production)*d.value_eur/nullif(d.production,0) AS adjustment\n FROM december d JOIN december p ON p.yr<d.yr WHERE d.yr=2026\n GROUP BY d.production,d.value_eur\n), monthly AS (\n SELECT date_trunc('month',day::timestamp)::date AS m,sum(benefit) AS amount\n FROM solar_money(${pricing:sqlstring}) GROUP BY 1\n), annual AS (\n SELECT extract(year from m) AS yr,sum(amount) AS total FROM monthly\n WHERE m>=date '2023-01-01' AND m<date_trunc('year',now() AT TIME ZONE 'Europe/Paris')\n GROUP BY 1 HAVING count(amount)=12\n), forecast AS (\n SELECT 7182.50 AS investment,(SELECT sum(amount) FROM monthly) AS earned,\n        (SELECT avg(total + CASE WHEN yr=2026 AND ${projection:sqlstring}='adjusted'\n                    THEN adjustment ELSE 0 END) FROM annual CROSS JOIN loss) AS pace,\n        (now() AT TIME ZONE 'Europe/Paris')::date AS today\n), path AS (\n SELECT m,sum(amount) OVER (ORDER BY m) AS cumulative FROM monthly\n), result AS (\n SELECT *, CASE WHEN earned>=investment THEN (SELECT min(m) FROM path WHERE cumulative>=investment)\n        WHEN pace>0 THEN today+ceil((investment-earned)*365.2425/pace)::int END AS payoff\n FROM forecast\n) SELECT extract(epoch FROM payoff::timestamp)*1000 FROM result",
+          "rawSql": "WITH monthly AS (\n SELECT date_trunc('month',day::timestamp)::date AS m,sum(benefit) AS amount\n FROM solar_money(${pricing:sqlstring}) GROUP BY 1\n), annual AS (\n SELECT extract(year from m) AS yr,sum(amount) AS total FROM monthly\n WHERE m>=date '2023-01-01' AND m<date_trunc('year',now() AT TIME ZONE 'Europe/Paris')\n GROUP BY 1 HAVING count(amount)=12\n), forecast AS (\n SELECT 7182.50 AS investment,(SELECT sum(amount) FROM monthly) AS earned,\n        (SELECT avg(total) FROM annual) AS pace,\n        (now() AT TIME ZONE 'Europe/Paris')::date AS today\n), path AS (\n SELECT m,sum(amount) OVER (ORDER BY m) AS cumulative FROM monthly\n), result AS (\n SELECT *, CASE WHEN earned>=investment THEN (SELECT min(m) FROM path WHERE cumulative>=investment)\n        WHEN pace>0 THEN today+ceil((investment-earned)*365.2425/pace)::int END AS payoff\n FROM forecast\n) SELECT extract(epoch FROM payoff::timestamp)*1000 FROM result",
           "format": "table"
         }
       ],
@@ -358,7 +358,7 @@
       "id": 7,
       "type": "barchart",
       "title": "Investment recovery · lifetime and forecast",
-      "description": "Lifetime at selected prices. Through 2026 rates are estimates unless corrected. Self-use before 4 October 2022 is unreliable. No subsidy or maintenance assumed. Forecast uses the mean benefit of past calendar years from 2023 with all 12 months represented. Adjusted adds the estimated December 2026 shortfall only to the forecast pace. Weather, future prices and incomplete months affect this estimate.",
+      "description": "Lifetime at selected prices. Through 2026 rates are estimates unless corrected. Self-use before 4 October 2022 is unreliable. No subsidy or maintenance assumed. Forecast uses the mean benefit of past calendar years from 2023 with all 12 months represented. Weather, future prices and incomplete months affect this estimate.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -377,7 +377,7 @@
             "uid": "solar-db"
           },
           "rawQuery": true,
-          "rawSql": "WITH december AS (\n SELECT extract(year from day) AS yr,sum(pv) AS production,sum(benefit) AS value_eur\n FROM solar_money(${pricing:sqlstring}) WHERE extract(month from day)=12 AND day<'2027-01-01' GROUP BY 1\n), loss AS (\n SELECT greatest(0,avg(p.production)-d.production) AS missing,\n        greatest(0,avg(p.production)-d.production)*d.value_eur/nullif(d.production,0) AS adjustment\n FROM december d JOIN december p ON p.yr<d.yr WHERE d.yr=2026\n GROUP BY d.production,d.value_eur\n), monthly AS (\n SELECT date_trunc('month',day::timestamp)::date AS m,sum(benefit) AS amount\n FROM solar_money(${pricing:sqlstring}) GROUP BY 1\n), annual AS (\n SELECT extract(year from m) AS yr,sum(amount) AS total FROM monthly\n WHERE m>=date '2023-01-01' AND m<date_trunc('year',now() AT TIME ZONE 'Europe/Paris')\n GROUP BY 1 HAVING count(amount)=12\n), forecast AS (\n SELECT 7182.50 AS investment,(SELECT sum(amount) FROM monthly) AS earned,\n        (SELECT avg(total + CASE WHEN yr=2026 AND ${projection:sqlstring}='adjusted'\n                    THEN adjustment ELSE 0 END) FROM annual CROSS JOIN loss) AS pace,\n        (now() AT TIME ZONE 'Europe/Paris')::date AS today\n), path AS (\n SELECT m,sum(amount) OVER (ORDER BY m) AS cumulative FROM monthly\n), result AS (\n SELECT *, CASE WHEN earned>=investment THEN (SELECT min(m) FROM path WHERE cumulative>=investment)\n        WHEN pace>0 THEN today+ceil((investment-earned)*365.2425/pace)::int END AS payoff\n FROM forecast\n) \n        , points AS (\n          SELECT m AS dt,cumulative AS actual,NULL::float8 AS projected FROM path\n          UNION ALL SELECT today,earned,NULL FROM result\n          UNION ALL SELECT d::date,NULL,earned+pace*(d::date-today)/365.2425\n            FROM result CROSS JOIN LATERAL generate_series(today::timestamp+interval '1 month',\n                 least(payoff,today+36525)::timestamp,interval '1 month') d\n            WHERE payoff>today\n          UNION ALL SELECT payoff,NULL,investment FROM result WHERE payoff>today\n        )\n        SELECT to_char(dt,'YYYY-MM-DD') AS \"Date\",max(actual) AS \"Benefit\",\n          max(projected) AS \"Forecast\" FROM points GROUP BY dt ORDER BY dt",
+          "rawSql": "WITH monthly AS (\n SELECT date_trunc('month',day::timestamp)::date AS m,sum(benefit) AS amount\n FROM solar_money(${pricing:sqlstring}) GROUP BY 1\n), annual AS (\n SELECT extract(year from m) AS yr,sum(amount) AS total FROM monthly\n WHERE m>=date '2023-01-01' AND m<date_trunc('year',now() AT TIME ZONE 'Europe/Paris')\n GROUP BY 1 HAVING count(amount)=12\n), forecast AS (\n SELECT 7182.50 AS investment,(SELECT sum(amount) FROM monthly) AS earned,\n        (SELECT avg(total) FROM annual) AS pace,\n        (now() AT TIME ZONE 'Europe/Paris')::date AS today\n), path AS (\n SELECT m,sum(amount) OVER (ORDER BY m) AS cumulative FROM monthly\n), result AS (\n SELECT *, CASE WHEN earned>=investment THEN (SELECT min(m) FROM path WHERE cumulative>=investment)\n        WHEN pace>0 THEN today+ceil((investment-earned)*365.2425/pace)::int END AS payoff\n FROM forecast\n) \n        , points AS (\n          SELECT m AS dt,cumulative AS actual,NULL::float8 AS projected FROM path\n          UNION ALL SELECT today,earned,NULL FROM result\n          UNION ALL SELECT d::date,NULL,earned+pace*(d::date-today)/365.2425\n            FROM result CROSS JOIN LATERAL generate_series(today::timestamp+interval '1 month',\n                 least(payoff,today+36525)::timestamp,interval '1 month') d\n            WHERE payoff>today\n          UNION ALL SELECT payoff,NULL,investment FROM result WHERE payoff>today\n        )\n        SELECT to_char(dt,'YYYY-MM-DD') AS \"Date\",max(actual) AS \"Benefit\",\n          max(projected) AS \"Forecast\" FROM points GROUP BY dt ORDER BY dt",
           "format": "table"
         }
       ],
@@ -1428,7 +1428,7 @@
     {
       "id": 27,
       "type": "row",
-      "title": "Production loss · outage reported 6 December 2026",
+      "title": "Financial report and measurement quality",
       "collapsed": true,
       "gridPos": {
         "x": 0,
@@ -1439,249 +1439,6 @@
       "panels": [
         {
           "id": 28,
-          "type": "stat",
-          "title": "Prior December average",
-          "description": "Full-month comparison valued at December 2026 benefit per kWh. Weather can also affect the difference. Repair date unknown.",
-          "datasource": {
-            "type": "grafana-postgresql-datasource",
-            "uid": "solar-db"
-          },
-          "gridPos": {
-            "x": 0,
-            "y": 61,
-            "w": 6,
-            "h": 4
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "grafana-postgresql-datasource",
-                "uid": "solar-db"
-              },
-              "rawQuery": true,
-              "rawSql": "WITH december AS (\n SELECT extract(year from day) AS yr,sum(pv) AS production,sum(benefit) AS value_eur\n FROM solar_money(${pricing:sqlstring}) WHERE extract(month from day)=12 AND day<'2027-01-01' GROUP BY 1\n), loss AS (\n SELECT greatest(0,avg(p.production)-d.production) AS missing,\n        greatest(0,avg(p.production)-d.production)*d.value_eur/nullif(d.production,0) AS adjustment\n FROM december d JOIN december p ON p.yr<d.yr WHERE d.yr=2026\n GROUP BY d.production,d.value_eur\n) SELECT avg(production) FILTER (WHERE yr<2026) FROM december CROSS JOIN loss",
-              "format": "table"
-            }
-          ],
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "graphMode": "none",
-            "textMode": "value",
-            "colorMode": "value",
-            "justifyMode": "center",
-            "wideLayout": false,
-            "text": {
-              "valueSize": 48
-            }
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "suffix: kWh",
-              "decimals": 2,
-              "noValue": "—",
-              "color": {
-                "mode": "fixed",
-                "fixedColor": "orange"
-              }
-            },
-            "overrides": []
-          }
-        },
-        {
-          "id": 29,
-          "type": "stat",
-          "title": "December 2026",
-          "description": "Full-month comparison valued at December 2026 benefit per kWh. Weather can also affect the difference. Repair date unknown.",
-          "datasource": {
-            "type": "grafana-postgresql-datasource",
-            "uid": "solar-db"
-          },
-          "gridPos": {
-            "x": 6,
-            "y": 61,
-            "w": 6,
-            "h": 4
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "grafana-postgresql-datasource",
-                "uid": "solar-db"
-              },
-              "rawQuery": true,
-              "rawSql": "WITH december AS (\n SELECT extract(year from day) AS yr,sum(pv) AS production,sum(benefit) AS value_eur\n FROM solar_money(${pricing:sqlstring}) WHERE extract(month from day)=12 AND day<'2027-01-01' GROUP BY 1\n), loss AS (\n SELECT greatest(0,avg(p.production)-d.production) AS missing,\n        greatest(0,avg(p.production)-d.production)*d.value_eur/nullif(d.production,0) AS adjustment\n FROM december d JOIN december p ON p.yr<d.yr WHERE d.yr=2026\n GROUP BY d.production,d.value_eur\n) SELECT max(production) FILTER (WHERE yr=2026) FROM december CROSS JOIN loss",
-              "format": "table"
-            }
-          ],
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "graphMode": "none",
-            "textMode": "value",
-            "colorMode": "value",
-            "justifyMode": "center",
-            "wideLayout": false,
-            "text": {
-              "valueSize": 48
-            }
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "suffix: kWh",
-              "decimals": 2,
-              "noValue": "—",
-              "color": {
-                "mode": "fixed",
-                "fixedColor": "orange"
-              }
-            },
-            "overrides": []
-          }
-        },
-        {
-          "id": 30,
-          "type": "stat",
-          "title": "Estimated shortfall",
-          "description": "Full-month comparison valued at December 2026 benefit per kWh. Weather can also affect the difference. Repair date unknown.",
-          "datasource": {
-            "type": "grafana-postgresql-datasource",
-            "uid": "solar-db"
-          },
-          "gridPos": {
-            "x": 12,
-            "y": 61,
-            "w": 6,
-            "h": 4
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "grafana-postgresql-datasource",
-                "uid": "solar-db"
-              },
-              "rawQuery": true,
-              "rawSql": "WITH december AS (\n SELECT extract(year from day) AS yr,sum(pv) AS production,sum(benefit) AS value_eur\n FROM solar_money(${pricing:sqlstring}) WHERE extract(month from day)=12 AND day<'2027-01-01' GROUP BY 1\n), loss AS (\n SELECT greatest(0,avg(p.production)-d.production) AS missing,\n        greatest(0,avg(p.production)-d.production)*d.value_eur/nullif(d.production,0) AS adjustment\n FROM december d JOIN december p ON p.yr<d.yr WHERE d.yr=2026\n GROUP BY d.production,d.value_eur\n) SELECT max(missing) FROM december CROSS JOIN loss",
-              "format": "table"
-            }
-          ],
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "graphMode": "none",
-            "textMode": "value",
-            "colorMode": "value",
-            "justifyMode": "center",
-            "wideLayout": false,
-            "text": {
-              "valueSize": 48
-            }
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "suffix: kWh",
-              "decimals": 2,
-              "noValue": "—",
-              "color": {
-                "mode": "fixed",
-                "fixedColor": "orange"
-              }
-            },
-            "overrides": []
-          }
-        },
-        {
-          "id": 31,
-          "type": "stat",
-          "title": "Estimated lost benefit",
-          "description": "Full-month comparison valued at December 2026 benefit per kWh. Weather can also affect the difference. Repair date unknown.",
-          "datasource": {
-            "type": "grafana-postgresql-datasource",
-            "uid": "solar-db"
-          },
-          "gridPos": {
-            "x": 18,
-            "y": 61,
-            "w": 6,
-            "h": 4
-          },
-          "targets": [
-            {
-              "refId": "A",
-              "datasource": {
-                "type": "grafana-postgresql-datasource",
-                "uid": "solar-db"
-              },
-              "rawQuery": true,
-              "rawSql": "WITH december AS (\n SELECT extract(year from day) AS yr,sum(pv) AS production,sum(benefit) AS value_eur\n FROM solar_money(${pricing:sqlstring}) WHERE extract(month from day)=12 AND day<'2027-01-01' GROUP BY 1\n), loss AS (\n SELECT greatest(0,avg(p.production)-d.production) AS missing,\n        greatest(0,avg(p.production)-d.production)*d.value_eur/nullif(d.production,0) AS adjustment\n FROM december d JOIN december p ON p.yr<d.yr WHERE d.yr=2026\n GROUP BY d.production,d.value_eur\n) SELECT max(adjustment) FROM december CROSS JOIN loss",
-              "format": "table"
-            }
-          ],
-          "options": {
-            "reduceOptions": {
-              "calcs": [
-                "lastNotNull"
-              ],
-              "fields": "",
-              "values": false
-            },
-            "graphMode": "none",
-            "textMode": "value",
-            "colorMode": "value",
-            "justifyMode": "center",
-            "wideLayout": false,
-            "text": {
-              "valueSize": 48
-            }
-          },
-          "fieldConfig": {
-            "defaults": {
-              "unit": "currencyEUR",
-              "decimals": 2,
-              "noValue": "—",
-              "color": {
-                "mode": "fixed",
-                "fixedColor": "orange"
-              }
-            },
-            "overrides": []
-          }
-        }
-      ],
-      "targets": []
-    },
-    {
-      "id": 32,
-      "type": "row",
-      "title": "Financial report and measurement quality",
-      "collapsed": true,
-      "gridPos": {
-        "x": 0,
-        "y": 39,
-        "w": 24,
-        "h": 1
-      },
-      "panels": [
-        {
-          "id": 33,
           "type": "table",
           "title": "Selected period · financial report",
           "description": "Paris time. Monthly estimates spread over calendar days through 2026, then hourly totals. Range includes buckets starting inside it. Imports start 4 Oct 2022. Early self-use is unreliable. Missing samples are excluded. No fixed charges. Running total starts at the selected range.",
@@ -1691,7 +1448,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 66,
+            "y": 61,
             "w": 24,
             "h": 11
           },
@@ -1794,7 +1551,7 @@
           }
         },
         {
-          "id": 34,
+          "id": 29,
           "type": "table",
           "title": "Tariff history · €/kWh",
           "description": "Edit collector/tariffs.csv and recreate the collector.",
@@ -1804,7 +1561,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 77,
+            "y": 72,
             "w": 12,
             "h": 8
           },
@@ -1834,7 +1591,7 @@
           }
         },
         {
-          "id": 35,
+          "id": 30,
           "type": "table",
           "title": "Linky reconciliation · cumulative kWh",
           "description": "Assumes the same starting index. Readings are compared at local midnight. No adjustment to revenue.",
@@ -1844,7 +1601,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 77,
+            "y": 72,
             "w": 12,
             "h": 8
           },
@@ -1940,28 +1697,6 @@
           {
             "text": "year",
             "value": "year",
-            "selected": false
-          }
-        ]
-      },
-      {
-        "type": "custom",
-        "name": "projection",
-        "label": "Forecast",
-        "query": "actual,adjusted",
-        "current": {
-          "text": "actual",
-          "value": "actual"
-        },
-        "options": [
-          {
-            "text": "actual",
-            "value": "actual",
-            "selected": true
-          },
-          {
-            "text": "adjusted",
-            "value": "adjusted",
             "selected": false
           }
         ]

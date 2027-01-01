@@ -180,8 +180,7 @@ def check_sql():
         query = (query.replace("$__timeFilter(ts)", "ts BETWEEN $__timeFrom() AND $__timeTo()")
                  .replace("$__timeFrom()", "(now()-interval '2 hours')").replace("$__timeTo()", "now()")
                  .replace("$__interval_ms","60000").replace("${period:sqlstring}","'day'")
-                 .replace("${grouping:sqlstring}","'month'").replace("${pricing:sqlstring}","'historical'")
-                 .replace("${projection:sqlstring}","'actual'"))
+                 .replace("${grouping:sqlstring}","'month'").replace("${pricing:sqlstring}","'historical'"))
         sql.extend(["\\echo "+title, "SELECT count(*) FROM ("+query+") AS results;"])
     sql.append("ROLLBACK;")
     subprocess.run(["docker","exec","-i","enphase-db","psql","-X","-q","-U","postgres","-v","ON_ERROR_STOP=1"],

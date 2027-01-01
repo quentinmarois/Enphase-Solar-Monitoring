@@ -7,17 +7,7 @@ PERIOD = "date_trunc(${grouping:sqlstring},day::timestamp)"
 NOTE = ("Paris time. Monthly estimates spread over calendar days through 2026, then "
         "hourly totals. Range includes buckets starting inside it. Imports start 4 Oct 2022. "
         "Early self-use is unreliable. Missing samples are excluded. No fixed charges.")
-# Compare the confirmed outage month to the same month in prior complete years.
-LOSS = f"""WITH december AS (
- SELECT extract(year from day) AS yr,sum(pv) AS production,sum(benefit) AS value_eur
- FROM {MONEY} WHERE extract(month from day)=12 AND day<'2027-01-01' GROUP BY 1
-), loss AS (
- SELECT greatest(0,avg(p.production)-d.production) AS missing,
-        greatest(0,avg(p.production)-d.production)*d.value_eur/nullif(d.production,0) AS adjustment
- FROM december d JOIN december p ON p.yr<d.yr WHERE d.yr=2026
- GROUP BY d.production,d.value_eur
-)"""
-FORECAST = LOSS + f""", monthly AS (
+FORECAST = f"""WITH monthly AS (
  SELECT date_trunc('month',day::timestamp)::date AS m,sum(benefit) AS amount
  FROM {MONEY} GROUP BY 1
 ), annual AS (
@@ -26,8 +16,7 @@ FORECAST = LOSS + f""", monthly AS (
  GROUP BY 1 HAVING count(amount)=12
 ), forecast AS (
  SELECT 7182.50 AS investment,(SELECT sum(amount) FROM monthly) AS earned,
-        (SELECT avg(total + CASE WHEN yr=2026 AND ${{projection:sqlstring}}='adjusted'
-                    THEN adjustment ELSE 0 END) FROM annual CROSS JOIN loss) AS pace,
+        (SELECT avg(total) FROM annual) AS pace,
         (now() AT TIME ZONE 'Europe/Paris')::date AS today
 ), path AS (
  SELECT m,sum(amount) OVER (ORDER BY m) AS cumulative FROM monthly
@@ -39,7 +28,6 @@ FORECAST = LOSS + f""", monthly AS (
 FORECAST_NOTE = ("Lifetime at selected prices. Through 2026 rates are estimates unless corrected. "
                  "Self-use before 4 October 2022 is unreliable. No subsidy or maintenance assumed. Forecast uses the "
                  "mean benefit of past calendar years from 2023 with all 12 months represented. "
-                 "Adjusted adds the estimated December 2026 shortfall only to the forecast pace. "
                  "Weather, future prices and incomplete months affect this estimate.")
 
 
@@ -48,8 +36,7 @@ def financial(board, card, plot, override):
     board["description"] = NOTE
     variables = []
     for name, label, values in [("pricing","Prices",["historical","current"]),
-                                 ("grouping","Group by",["month","year"]),
-                                 ("projection","Forecast",["actual","adjusted"])]:
+                                 ("grouping","Group by",["month","year"])]:
         variables.append(dict(type="custom",name=name,label=label,query=",".join(values),
             current=dict(text=values[0],value=values[0]),
             options=[dict(text=v,value=v,selected=v==values[0]) for v in values]))
@@ -132,14 +119,7 @@ def financial(board, card, plot, override):
         100*sum(direct)/nullif(sum(pv) FILTER (WHERE direct IS NOT NULL),0) AS "Direct share"
         {SCOPE} GROUP BY 1 ORDER BY 1""",0,51,unit="percent")
     ratio["gridPos"]["w"] = 24
-    section("Production loss · outage reported 6 December 2026",60)
-    for i,(name,expr,unit) in enumerate([("Prior December average","avg(production) FILTER (WHERE yr<2026)",KWH),
-        ("December 2026","max(production) FILTER (WHERE yr=2026)",KWH),
-        ("Estimated shortfall","max(missing)",KWH),("Estimated lost benefit","max(adjustment)",EUR)]):
-        card(name,LOSS+" SELECT "+expr+" FROM december CROSS JOIN loss",i,61,unit,2,
-             "Full-month comparison valued at December 2026 benefit per kWh. Weather can also affect the difference. Repair date unknown.",
-             "orange",6)
-    section("Financial report and measurement quality",65)
+    section("Financial report and measurement quality",60)
     report = plot("Selected period · financial report",f"""SELECT {label} AS "Period",
         sum(pv) AS "Solar kWh",sum(bought) AS "Import kWh",sum(sold) AS "Export kWh",
         100*sum(direct)/nullif(sum(pv) FILTER (WHERE direct IS NOT NULL),0) AS "Direct %",
@@ -149,16 +129,16 @@ def financial(board, card, plot, override):
         CASE WHEN min(day)<'2022-11-01' THEN 'Incomplete metering'
              WHEN min(day)<'2027-01-01' THEN 'Monthly estimate' ELSE 'Hourly samples' END AS "Source",
         sum(metered_hours) AS "Metered h" {SCOPE} GROUP BY 1 ORDER BY 1 DESC""",
-        0,66,24,11,"table",EUR,2,NOTE+" Running total starts at the selected range.")
+        0,61,24,11,"table",EUR,2,NOTE+" Running total starts at the selected range.")
     report["fieldConfig"]["overrides"] = [override(k,unit="none") for k in
         ("Solar kWh","Import kWh","Export kWh","Direct %","Metered h")]
     plot("Tariff history · €/kWh", """SELECT effective::text AS "From",direction AS "Direction",
          price::float8 AS "€/kWh",status AS "Status" FROM solar_tariff ORDER BY effective DESC,direction""",
-         0,77,12,8,"table","none",5,"Edit collector/tariffs.csv and recreate the collector.")
+         0,72,12,8,"table","none",5,"Edit collector/tariffs.csv and recreate the collector.")
     plot("Linky reconciliation · cumulative kWh",f"""SELECT reading::text AS "As of",injection AS "Linky",
          sum(sold) AS "Enphase",sum(sold)-injection AS "Difference"
          FROM solar_linky LEFT JOIN {MONEY} ON day<reading GROUP BY reading,injection ORDER BY reading DESC""",
-         12,77,12,8,"table","none",1,"Assumes the same starting index. Readings are compared at local midnight. No adjustment to revenue.")
+         12,72,12,8,"table","none",1,"Assumes the same starting index. Readings are compared at local midnight. No adjustment to revenue.")
 
     panels = board["panels"]
     # Grafana otherwise applies the panel's currency formatter to numeric-looking text.
