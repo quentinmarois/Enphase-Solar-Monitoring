@@ -4,9 +4,10 @@ KWH = "suffix: kWh"
 MONEY = "solar_money(${pricing:sqlstring})"
 SCOPE = f" FROM {MONEY} WHERE ts >= $__timeFrom() AND ts < $__timeTo()"
 PERIOD = "date_trunc(${grouping:sqlstring},day::timestamp)"
-NOTE = ("Paris time. Monthly estimates spread over calendar days through 2026, then "
-        "hourly totals. Range includes buckets starting inside it. Imports start 4 Oct 2022. "
-        "Early self-use is unreliable. Missing samples are excluded. No fixed charges.")
+NOTE = ("All times are in Paris time. Through 2026, monthly totals are split evenly across days "
+        "and prices are estimates unless confirmed. From 2027, totals use hourly readings. "
+        "Only days or hours starting in the selected range count. Missing readings and fixed fees are excluded. "
+        "Grid import readings began on 4 October 2022. Earlier estimates of solar use at home are unreliable.")
 FORECAST = f"""WITH monthly AS (
  SELECT date_trunc('month',day::timestamp)::date AS m,sum(benefit) AS amount
  FROM {MONEY} GROUP BY 1
@@ -25,10 +26,34 @@ FORECAST = f"""WITH monthly AS (
         WHEN pace>0 THEN today+ceil((investment-earned)*365.2425/pace)::int END AS payoff
  FROM forecast
 ) """
-FORECAST_NOTE = ("Lifetime at selected prices. Through 2026 rates are estimates unless corrected. "
-                 "Self-use before 4 October 2022 is unreliable. No subsidy or maintenance assumed. Forecast uses the "
-                 "mean benefit of past calendar years from 2023 with all 12 months represented. "
-                 "Weather, future prices and incomplete months affect this estimate.")
+LIFETIME_HINTS = {
+    "Investment": "What you paid for the installation. Subsidies and maintenance costs are excluded.",
+    "Lifetime benefit": "All savings on electricity plus export income since installation, using the selected prices.",
+    "Remaining": "How much of the installation cost you still need to recover through savings and export income.",
+    "Recovered": "Percentage of the installation cost covered by savings and export income so far.",
+    "Annual pace": "Average yearly savings plus export income. Includes past years from 2023 with data for all 12 months.",
+    "Break-even": "When savings and export income cover the installation cost. Future dates assume the same annual pace.",
+}
+FORECAST_NOTE = ("Green shows savings and export income so far. Blue projects the same annual pace forward. "
+                 "You break even at the orange line.")
+BILL_DATA = " Only periods with grid import readings count."
+PERIOD_HINTS = {
+    "Avoided purchases": "What you saved by using solar electricity instead of buying it from the grid.",
+    "Export revenue": "What you earned by selling extra solar electricity to the grid.",
+    "Total benefit": "Savings on electricity plus income from selling extra solar power.",
+    "Without solar": "What you would have paid if all your electricity came from the grid."+BILL_DATA,
+    "Net cost": "What you paid for grid electricity minus export income."+BILL_DATA,
+    "Cost reduction": "Percentage of your energy costs saved compared with having no solar panels."+BILL_DATA,
+}
+SELF_USE = "Percentage of your solar production used at home."
+POTENTIAL = ("Maximum extra savings if every exported kWh replaced a grid purchase. "
+             "This subtracts lost export income and ignores storage costs.")
+USAGE_HINTS = {
+    "Direct use": "Solar electricity your home used as it was produced.",
+    "Exported": "Extra solar electricity you sent to the grid.",
+    "Self-consumption": SELF_USE,
+    "Potential extra savings": POTENTIAL,
+}
 
 
 def financial(board, card, plot, override):
@@ -42,7 +67,7 @@ def financial(board, card, plot, override):
             options=[dict(text=v,value=v,selected=v==values[0]) for v in values]))
     board["templating"] = {"list":variables}
 
-    def bars(title, query, x, y, stacked=False, unit=EUR, note=NOTE):
+    def bars(title, query, x, y, stacked=False, unit=EUR, note=PERIOD_HINTS["Total benefit"]):
         p = plot(title,query,x,y,12,9,"barchart",unit,2,note)
         p["options"].update(stacking="normal" if stacked else "none",orientation="vertical",
                             tooltip=dict(mode="multi"),showValue="auto")
@@ -59,7 +84,7 @@ def financial(board, card, plot, override):
         ("Break-even","extract(epoch FROM payoff::timestamp)*1000","green")]):
         unit = {3:"percent",5:"time:YYYY-MM"}.get(i,EUR)
         source = FORECAST if i>=4 else f"WITH result AS (SELECT 7182.50 AS investment,sum(benefit) AS earned FROM {MONEY}) "
-        card(name,source+"SELECT "+expr+" FROM result",i,0,unit,2,FORECAST_NOTE,color)
+        card(name,source+"SELECT "+expr+" FROM result",i,0,unit,2,LIFETIME_HINTS[name],color)
 
     # Categorical axis keeps future dates visible independently of Grafana's time picker.
     chart = plot("Investment recovery · lifetime and forecast",FORECAST+"""
@@ -91,33 +116,35 @@ def financial(board, card, plot, override):
         ("Total benefit","sum(benefit)"),("Without solar",base),("Net cost",base+"-"+covered),
         ("Cost reduction",f"100*{covered}/nullif({base},0)")]):
         card(name,"SELECT "+expr+SCOPE,i,15,"percent" if i==5 else EUR,2,
-             NOTE+" Bill comparisons only include rows with import data.","green" if i<3 else "blue")
+             PERIOD_HINTS[name],"green" if i<3 else "blue")
     for x,fmt,title in [(0,"YYYY-MM","Monthly"),(12,"YYYY","Annual")]:
         bars(title+" benefits",f"""SELECT to_char(day,'{fmt}') AS "Period",
             sum(savings) AS "Avoided purchases",sum(revenue) AS "Exports" {SCOPE}
             GROUP BY 1 ORDER BY 1""",x,19,True)
     label = f"to_char({PERIOD},CASE WHEN ${{grouping:sqlstring}}='year' THEN 'YYYY' ELSE 'YYYY-MM' END)"
     bars("Energy costs",f"""SELECT {label} AS "Period",sum(baseline) AS "Without solar",
-         sum(baseline-benefit) AS "With solar" {SCOPE} AND bought IS NOT NULL GROUP BY 1 ORDER BY 1""",0,28)
+         sum(baseline-benefit) AS "With solar" {SCOPE} AND bought IS NOT NULL GROUP BY 1 ORDER BY 1""",0,28,
+         note="Compare what you would pay without solar with your grid costs minus export income."+BILL_DATA)
     plot("Monthly benefit by year",f"""SELECT to_char(day,'YYYY') AS "Year",
         """+",".join(f'sum(benefit) FILTER (WHERE extract(month FROM day)={n}) AS "{m}"'
         for n,m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(),1))+
-        SCOPE+" GROUP BY 1 ORDER BY 1",12,28,12,9,"table",EUR,2,NOTE)
+        SCOPE+" GROUP BY 1 ORDER BY 1",12,28,12,9,"table",EUR,2,
+        "Compare savings plus export income for the same month across years.")
 
     section("Self-consumption and load shifting",37)
-    potential = "Upper bound if every exported kWh could replace imports at the same rates. Excludes storage costs."
     for i,(title,expr,unit) in enumerate([("Direct use","sum(direct)",KWH),("Exported","sum(sold)",KWH),
         ("Self-consumption","100*sum(direct)/nullif(sum(pv) FILTER (WHERE direct IS NOT NULL),0)","percent"),
         ("Potential extra savings","sum(potential)",EUR)]):
-        card(title,"SELECT "+expr+SCOPE,i,38,unit,2,potential if i==3 else NOTE,width=6)
+        card(title,"SELECT "+expr+SCOPE,i,38,unit,2,USAGE_HINTS[title],width=6)
     bars("Monthly load shifting potential",f"""SELECT to_char(day,'YYYY-MM') AS "Month",
-        sum(potential) AS "Potential" {SCOPE} GROUP BY 1 ORDER BY 1""",0,42,note=potential)
+        sum(potential) AS "Potential" {SCOPE} GROUP BY 1 ORDER BY 1""",0,42,note=POTENTIAL)
     bars("Benefit by Paris hour · since 2027",f"""SELECT to_char(ts AT TIME ZONE 'Europe/Paris','HH24:00') AS "Hour",
         sum(benefit) AS "Benefit",sum(potential) AS "Additional potential" {SCOPE}
-        AND day>='2027-01-01' GROUP BY 1 ORDER BY 1""",12,42,note=potential)
+        AND day>='2027-01-01' GROUP BY 1 ORDER BY 1""",12,42,
+        note="Totals by hour of the day. Benefit includes savings and export income. "+POTENTIAL)
     ratio = bars("Monthly self-consumption",f"""SELECT to_char(day,'YYYY-MM') AS "Month",
         100*sum(direct)/nullif(sum(pv) FILTER (WHERE direct IS NOT NULL),0) AS "Direct share"
-        {SCOPE} GROUP BY 1 ORDER BY 1""",0,51,unit="percent")
+        {SCOPE} GROUP BY 1 ORDER BY 1""",0,51,unit="percent",note=SELF_USE)
     ratio["gridPos"]["w"] = 24
     section("Financial report and measurement quality",60)
     report = plot("Selected period · financial report",f"""SELECT {label} AS "Period",
@@ -129,16 +156,16 @@ def financial(board, card, plot, override):
         CASE WHEN min(day)<'2022-11-01' THEN 'Incomplete metering'
              WHEN min(day)<'2027-01-01' THEN 'Monthly estimate' ELSE 'Hourly samples' END AS "Source",
         sum(metered_hours) AS "Metered h" {SCOPE} GROUP BY 1 ORDER BY 1 DESC""",
-        0,61,24,11,"table",EUR,2,NOTE+" Running total starts at the selected range.")
+        0,61,24,11,"table",EUR,2,"Benefit is savings plus export income. The running total starts at the beginning of the selected period.")
     report["fieldConfig"]["overrides"] = [override(k,unit="none") for k in
         ("Solar kWh","Import kWh","Export kWh","Direct %","Metered h")]
     plot("Tariff history · €/kWh", """SELECT effective::text AS "From",direction AS "Direction",
          price::float8 AS "€/kWh",status AS "Status" FROM solar_tariff ORDER BY effective DESC,direction""",
-         0,72,12,8,"table","none",5,"Edit collector/tariffs.csv and recreate the collector.")
+         0,72,12,8,"table","none",5,"Each price applies from the date shown. To update prices, edit collector/tariffs.csv and recreate the collector.")
     plot("Linky reconciliation · cumulative kWh",f"""SELECT reading::text AS "As of",injection AS "Linky",
          sum(sold) AS "Enphase",sum(sold)-injection AS "Difference"
          FROM solar_linky LEFT JOIN {MONEY} ON day<reading GROUP BY reading,injection ORDER BY reading DESC""",
-         12,72,12,8,"table","none",1,"Assumes the same starting index. Readings are compared at local midnight. No adjustment to revenue.")
+         12,72,12,8,"table","none",1,"Difference is Enphase exports minus Linky exports at midnight in Paris. Both meters must start at the same value. Revenue stays unchanged.")
 
     panels = board["panels"]
     # Grafana otherwise applies the panel's currency formatter to numeric-looking text.

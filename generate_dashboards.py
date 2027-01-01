@@ -12,7 +12,17 @@ TODAY = "date_trunc('day',now(),'Europe/Paris')"
 SAMPLES = "solar_samples($__timeFrom(),least(now(),$__timeTo()))"
 LIVE = " FROM solar WHERE ts>now()-interval '3 minutes' ORDER BY ts DESC LIMIT 1"
 BIN = "date_bin(greatest(interval '1 minute',$__interval_ms * interval '1 millisecond'),ts,timestamptz '2000-01-01')"
-DESCRIPTION = "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements."
+ENERGY_HINTS = {
+    "Solar": "Electricity your panels produced.",
+    "Home": "Electricity your home used from solar and the grid.",
+    "Direct": "Solar electricity your home used as it was produced.",
+    "Import": "Electricity you bought from the grid.",
+    "Export": "Extra solar electricity you sent to the grid.",
+}
+GAPS = " Estimates skip gaps longer than 3 minutes."
+COVERAGE = "Percentage of the selected time with readings. Gaps longer than 3 minutes count as missing."
+SELF_USE = "How much of your solar production did you use at home?"
+INDEPENDENCE = "How much of your home's electricity came from your panels?"
 
 
 def save(path, data):
@@ -77,10 +87,10 @@ def card(title, sql, column, y, unit, digits, note="", hue="blue", width=4):
 def energy_cards(label, source, duration, y):
     for i,(name,col) in enumerate(ENERGY):
         card(name+" · "+label, f"SELECT sum({col}*hours)/1000 FROM {source}",
-             i,y,"suffix: kWh",2,DESCRIPTION,COLORS[name])
+             i,y,"suffix: kWh",2,ENERGY_HINTS[name]+GAPS+" Blank means no data.",COLORS[name])
     card("Coverage · "+label,
          f"SELECT 100*sum(hours)*3600/nullif(extract(epoch FROM {duration}),0) FROM {source}",
-         5,y,"percent",1,"Measured share of elapsed time. Gaps over three minutes are excluded.")
+         5,y,"percent",1,COVERAGE)
 
 
 def thresholds(*levels):
@@ -102,10 +112,11 @@ def overview():
     start(0,"now/d")
     for i,(name,expr) in enumerate([("Solar","pv"),("Home","home"),("Import",BOUGHT),("Export",SOLD)]):
         card(name+" · now","SELECT "+expr+LIVE,i,0,"suffix: W",0,
-             "Latest measurement. Cleared after three minutes.",COLORS[name],width=6)
+             "Latest power reading. Goes blank after 3 minutes without an update.",COLORS[name],width=6)
     plot("Power balance · selected range",f"""SELECT {BIN} AS "time",avg(pv) AS "Solar",
           avg(home) AS "Home",avg({BOUGHT}) AS "Import",avg({SOLD}) AS "Export"
-          FROM solar WHERE $__timeFilter(ts) GROUP BY 1 ORDER BY 1""",0,4,16,9)
+          FROM solar WHERE $__timeFilter(ts) GROUP BY 1 ORDER BY 1""",0,4,16,9,
+          note="Compare average solar production and home use with power bought from or sent to the grid.")
     graph = plot("Live energy flow", """WITH s AS (SELECT * """+LIVE+""")
         SELECT id,source,target,round(w)::text || ' W' AS mainstat,
           least(10,1+w/350) AS thickness,color
@@ -113,7 +124,8 @@ def overview():
           ('direct','pv','load',direct,'#32C4AA'),
           ('import','grid','load',grid,'#FF9830'),
           ('export','pv','grid',-grid,'#B877D9')
-        ) e(id,source,target,w,color) WHERE w>0""",16,4,8,9,"nodeGraph","none")
+        ) e(id,source,target,w,color) WHERE w>0""",16,4,8,9,"nodeGraph","none",
+          note="Arrows show where power is going now. Thicker arrows mean more power.")
     graph["targets"][0]["refId"] = "edges"
     graph["targets"].append(dict(refId="nodes",datasource=DS,rawQuery=True,format="table",
         rawSql="""WITH s AS (SELECT * """+LIVE+""")
@@ -127,18 +139,18 @@ def overview():
     energy_cards("today",today,f"now()-{TODAY}",13)
     for i,(name,expr) in enumerate(SHARES):
         card(name+" · today","SELECT "+expr+" FROM "+today,4+i,17,"percent",1,
-             "Direct use / production" if i==0 else "Direct use / household consumption",COLORS[name])
+             SELF_USE if i==0 else INDEPENDENCE,COLORS[name])
     plot("Daily production · gateway counter",f"""SELECT date_trunc('day',ts,'Europe/Paris') AS "time",
           (max(lifetime_wh)-min(lifetime_wh))/1000 AS "Solar" FROM solar
           WHERE $__timeFilter(ts) GROUP BY 1 HAVING count(lifetime_wh)>1 ORDER BY 1""",
           0,17,16,8,unit="kwatth",digits=2,bars=True,
-          note="Observed counter range per day. Resets and partial days affect totals.")["timeFrom"]="30d"
+          note="Daily increase in the gateway meter. Meter resets or missing readings can skew the total.")["timeFrom"]="30d"
     age = card("Last reading","SELECT extract(epoch FROM now()-max(ts))::float8 FROM solar",
-               4,21,"s",0,"Elapsed time since the collector saved a sample.")
+               4,21,"s",0,"Time since the last reading was saved.")
     age["fieldConfig"]["defaults"].update(color={"mode":"thresholds"},
         thresholds=thresholds((None,"blue"),(180,"orange"),(300,"red")))
     card("Owner token remaining","SELECT extract(epoch FROM expires-now())/86400 FROM solar_config",
-         5,21,"d",0,"Expiry claim only. Blank for tokens without exp.")
+         5,21,"d",0,"Days until your Enphase access token expires. Blank means the expiry date is unknown.")
     save("dashboard.json", board)
 
 
@@ -153,23 +165,27 @@ def energy():
                                            ("What powered the home","bought","Import")]):
         plot(title,f"""SELECT {period} AS "time",sum(direct*hours)/1000 AS "Direct",
              sum({expr}*hours)/1000 AS "{label}" FROM {SAMPLES} GROUP BY 1 ORDER BY 1""",
-             i*12,4,12,8,unit="kwatth",digits=2,note=DESCRIPTION,bars=True,stack=True)
+             i*12,4,12,8,unit="kwatth",digits=2,bars=True,stack=True,
+             note=("Solar power used at home (Direct) or sent to the grid (Export)." if i==0 else
+                   "Electricity from your panels (Direct) or the grid (Import).")+GAPS)
     plot("Solar use and independence",f'SELECT {period} AS "time",'+RATIOS+
-         f" FROM {SAMPLES} GROUP BY 1 ORDER BY 1",0,12,12,8,unit="percent",digits=1)
+         f" FROM {SAMPLES} GROUP BY 1 ORDER BY 1",0,12,12,8,unit="percent",digits=1,
+         note="Self-consumption is the share of solar production you used. Independence is the share of home use covered by solar.")
     plot("Production versus previous calendar period",f"""WITH totals AS (
          SELECT {period} AS bucket,sum(pv*hours)/1000 AS kwh FROM {SAMPLES} GROUP BY 1)
          SELECT a.bucket AS "time",a.kwh AS "Solar",b.kwh AS "Previous"
          FROM totals a LEFT JOIN totals b ON b.bucket =
          ((a.bucket AT TIME ZONE 'Europe/Paris') - ('1 ' || ${{period:sqlstring}})::interval)
          AT TIME ZONE 'Europe/Paris' ORDER BY 1""",12,12,12,8,unit="kwatth",digits=2,
-         note="Previous calendar bucket in this range. The first and last may be partial.")
+         note="Compares each day, month or year with the one before it. Only dates in the selected range count.")
     plot("Daily time with surplus",f"""SELECT {DAY} AS "time",
          sum(hours*(sold>=500)::int) AS "≥ 500 W",sum(hours*(sold>=1000)::int) AS "≥ 1 kW",
          sum(hours*(sold>=2000)::int) AS "≥ 2 kW" FROM {SAMPLES} GROUP BY 1 ORDER BY 1""",
-         0,20,12,8,unit="h",digits=2,note="Thresholds overlap. Time may be discontinuous.")
+         0,20,12,8,unit="h",digits=2,note="Adds up time above each export level, including separate bursts. An hour at 2 kW counts toward all three levels.")
     plot("Typical surplus by hour · Paris",f"""SELECT to_char(t AT TIME ZONE 'Europe/Paris','HH24') AS "Hour",
          sum(sold*hours)/nullif(sum(hours) FILTER(WHERE sold IS NOT NULL),0) AS "Export"
-         FROM {SAMPLES} GROUP BY 1 ORDER BY 1""",12,20,12,8,"barchart",color="purple")
+         FROM {SAMPLES} GROUP BY 1 ORDER BY 1""",12,20,12,8,"barchart",color="purple",
+         note="Average power sent to the grid at each hour of the day. Higher bars mean more spare solar power.")
     plot("Best one-hour start times · 1 kW appliance",f"""WITH per_hour AS (
          SELECT date_trunc('hour',t,'Europe/Paris') AS hr,
          sum(CASE WHEN sold IS NOT NULL THEN least(sold,1000)*hours END)/1000 AS offset_kwh
@@ -178,12 +194,12 @@ def energy():
          count(*) AS "Hours observed",round(avg(offset_kwh)::numeric,3) AS "Extra direct kWh per run",
          round(100*avg(offset_kwh)::numeric,1) AS "Solar share %"
          FROM per_hour GROUP BY 1 ORDER BY avg(offset_kwh) DESC LIMIT 5""",0,28,12,7,"table","none",3,
-         "Models adding 1 kW for one hour, capped at measured surplus. Requires 95% coverage of each hour.")
+         "Ranks start times by how much spare solar power could run a 1 kW appliance for an hour. Requires 57 minutes of readings per hour.")
     plot("Data coverage by day",f"""SELECT {DAY} AS "time",
          100*sum(hours)*3600/nullif(extract(epoch FROM least(now(),$__timeTo(),
          (({DAY} AT TIME ZONE 'Europe/Paris')+interval '1 day') AT TIME ZONE 'Europe/Paris')
          -greatest({DAY},$__timeFrom())),0) AS "Coverage" FROM {SAMPLES} GROUP BY 1 ORDER BY 1""",
-         12,28,12,7,unit="percent",digits=1,bars=True,color="blue",note=DESCRIPTION)
+         12,28,12,7,unit="percent",digits=1,bars=True,color="blue",note=COVERAGE)
     for i,(label,col,hue) in enumerate([("Solar","pv","green"),("Home","home","blue")]):
         cells = ",".join(f"""round((sum({col}*hours) FILTER(WHERE hour={n}) /
             nullif(sum(hours) FILTER(WHERE hour={n} AND {col} IS NOT NULL),0))::numeric) AS "{n:02}" """
@@ -192,7 +208,7 @@ def energy():
            SELECT t,{col},hours,extract(hour FROM t AT TIME ZONE 'Europe/Paris') AS hour FROM {SAMPLES})
            SELECT to_char(t AT TIME ZONE 'Europe/Paris','YYYY-MM-DD') AS "Day",{cells}
            FROM readings GROUP BY 1 ORDER BY 1 DESC LIMIT 90""",0,35+i*10,24,10,"table","none",0,
-           "Paris hours. Latest 90 observed days. Repeated autumn hours are combined.")
+           "Each cell shows average power for one hour in Paris time. Shows the last 90 days with data and combines repeated hours when clocks go back.")
         p["fieldConfig"]["defaults"]["custom"] = {"minWidth":48}
         p["fieldConfig"]["overrides"] = [override("Day",**{"custom.width":115}),
             dict(matcher=dict(id="byType",options="number"),properties=[
@@ -225,7 +241,7 @@ def report_plot(title, field, y, unit, digits):
     panel = plot(title,REPORTS+f"""SELECT reported AS "time",serial AS metric,{field} AS value
         FROM reports WHERE copy_no=1 AND reported BETWEEN $__timeFrom() AND $__timeTo()
         ORDER BY 1,2""",0,y,24,8 if field=="temperature" else 9,unit=unit,digits=digits,
-        note="One point per inverter report at its original time. Gaps over 30 minutes are disconnected.")
+        note="Each point marks when the inverter reported. A break in the line means reports were more than 30 minutes apart.")
     # Inverters report at different seconds. Bridge interleaved samples only
     # within the freshness window, and break even when all eight stop together.
     panel["fieldConfig"]["defaults"]["custom"].update(
@@ -240,7 +256,7 @@ def roof():
              serial || ' · ' || CASE WHEN watts IS NULL THEN 'missing'
              WHEN NOT fresh THEN 'stale' ELSE round(watts)::text || ' W' END AS metric
              FROM solar_live WHERE slot={n+1}""",n%4*6,n//4*5,6,5,"stat","percent",0,
-             "Power as % of median across fresh peers. Comparison pauses below 240 W site or 30 W median. Reports expire after 30 minutes.",
+             "100% means this panel matches the median output of panels that reported in the last 30 minutes. Comparison pauses below 240 W total or 30 W median.",
              series=True)
         p["options"].update(textMode="value_and_name",colorMode="background",backgroundDisplayMode="gradient")
         p["fieldConfig"]["defaults"].update(color={"mode":"thresholds"},
@@ -258,7 +274,7 @@ def roof():
          CASE WHEN fresh THEN info->>'ac_frequency' END AS "Hz",
          info->>'energy_today' AS "Today (raw)",info->>'lifetime_energy' AS "Lifetime (raw)"
          FROM solar_live ORDER BY slot""",0,10,24,9,"table","none",1,
-         "Current values expire after 30 minutes. Last W and raw counters can be stale. Missing electrical fields depend on gateway support. Raw counters are informational.")
+         "Live readings disappear after 30 minutes. Last W and counters can show older readings. Your gateway may leave some fields blank.")
     report_plot("Last reported power by serial","watts",19,"watt",0)
     # Integrate only completed report intervals, clipped to the selected
     # range and split at local midnight. Never carry the final report forward.
@@ -287,14 +303,14 @@ def roof():
     ) """
     plot("Estimated daily production by inverter",daily+
          'SELECT day AS "time",serial AS metric,kwh AS value FROM totals ORDER BY 1,2',
-         0,28,12,8,unit="kwatth",digits=2,note="Uses consecutive timestamped reports up to 30 minutes apart. Excludes collector gaps over three minutes.",
+         0,28,12,8,unit="kwatth",digits=2,note="Estimates energy between inverter reports up to 30 minutes apart. Skips gaps longer than 3 minutes in data collection.",
          bars=True,stack=True)["timeFrom"]="14d"
     plot("Daily yield relative to median",daily+""" ,med AS (
          SELECT day,percentile_cont(0.5) WITHIN GROUP (ORDER BY kwh) AS typical
          FROM totals GROUP BY day HAVING count(*)>=4)
          SELECT day AS "time",serial AS metric,100*kwh/nullif(typical,0) AS value
          FROM totals JOIN med USING(day) ORDER BY 1,2""",12,28,12,8,unit="percent",
-         note="100% is the median. Different orientations, shading and missing reports can explain a low result.")["timeFrom"]="14d"
+         note="100% matches the median panel output for that day. Shade, panel direction or missing readings can lower the score.")["timeFrom"]="14d"
     report_plot("Inverter temperatures · where available","temperature",36,"celsius",1)
     save("panels.json",board)
 

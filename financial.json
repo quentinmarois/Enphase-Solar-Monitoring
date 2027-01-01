@@ -16,7 +16,7 @@
       "id": 1,
       "type": "stat",
       "title": "Investment",
-      "description": "Lifetime at selected prices. Through 2026 rates are estimates unless corrected. Self-use before 4 October 2022 is unreliable. No subsidy or maintenance assumed. Forecast uses the mean benefit of past calendar years from 2023 with all 12 months represented. Weather, future prices and incomplete months affect this estimate.",
+      "description": "What you paid for the installation. Subsidies and maintenance costs are excluded.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -73,7 +73,7 @@
       "id": 2,
       "type": "stat",
       "title": "Lifetime benefit",
-      "description": "Lifetime at selected prices. Through 2026 rates are estimates unless corrected. Self-use before 4 October 2022 is unreliable. No subsidy or maintenance assumed. Forecast uses the mean benefit of past calendar years from 2023 with all 12 months represented. Weather, future prices and incomplete months affect this estimate.",
+      "description": "All savings on electricity plus export income since installation, using the selected prices.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -130,7 +130,7 @@
       "id": 3,
       "type": "stat",
       "title": "Remaining",
-      "description": "Lifetime at selected prices. Through 2026 rates are estimates unless corrected. Self-use before 4 October 2022 is unreliable. No subsidy or maintenance assumed. Forecast uses the mean benefit of past calendar years from 2023 with all 12 months represented. Weather, future prices and incomplete months affect this estimate.",
+      "description": "How much of the installation cost you still need to recover through savings and export income.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -187,7 +187,7 @@
       "id": 4,
       "type": "stat",
       "title": "Recovered",
-      "description": "Lifetime at selected prices. Through 2026 rates are estimates unless corrected. Self-use before 4 October 2022 is unreliable. No subsidy or maintenance assumed. Forecast uses the mean benefit of past calendar years from 2023 with all 12 months represented. Weather, future prices and incomplete months affect this estimate.",
+      "description": "Percentage of the installation cost covered by savings and export income so far.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -244,7 +244,7 @@
       "id": 5,
       "type": "stat",
       "title": "Annual pace",
-      "description": "Lifetime at selected prices. Through 2026 rates are estimates unless corrected. Self-use before 4 October 2022 is unreliable. No subsidy or maintenance assumed. Forecast uses the mean benefit of past calendar years from 2023 with all 12 months represented. Weather, future prices and incomplete months affect this estimate.",
+      "description": "Average yearly savings plus export income. Includes past years from 2023 with data for all 12 months.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -301,7 +301,7 @@
       "id": 6,
       "type": "stat",
       "title": "Break-even",
-      "description": "Lifetime at selected prices. Through 2026 rates are estimates unless corrected. Self-use before 4 October 2022 is unreliable. No subsidy or maintenance assumed. Forecast uses the mean benefit of past calendar years from 2023 with all 12 months represented. Weather, future prices and incomplete months affect this estimate.",
+      "description": "When savings and export income cover the installation cost. Future dates assume the same annual pace.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -358,7 +358,7 @@
       "id": 7,
       "type": "barchart",
       "title": "Investment recovery · lifetime and forecast",
-      "description": "Lifetime at selected prices. Through 2026 rates are estimates unless corrected. Self-use before 4 October 2022 is unreliable. No subsidy or maintenance assumed. Forecast uses the mean benefit of past calendar years from 2023 with all 12 months represented. Weather, future prices and incomplete months affect this estimate.",
+      "description": "Green shows savings and export income so far. Blue projects the same annual pace forward. You break even at the orange line.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -470,7 +470,7 @@
       "id": 9,
       "type": "stat",
       "title": "Avoided purchases",
-      "description": "Paris time. Monthly estimates spread over calendar days through 2026, then hourly totals. Range includes buckets starting inside it. Imports start 4 Oct 2022. Early self-use is unreliable. Missing samples are excluded. No fixed charges. Bill comparisons only include rows with import data.",
+      "description": "What you saved by using solar electricity instead of buying it from the grid.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -527,7 +527,7 @@
       "id": 10,
       "type": "stat",
       "title": "Export revenue",
-      "description": "Paris time. Monthly estimates spread over calendar days through 2026, then hourly totals. Range includes buckets starting inside it. Imports start 4 Oct 2022. Early self-use is unreliable. Missing samples are excluded. No fixed charges. Bill comparisons only include rows with import data.",
+      "description": "What you earned by selling extra solar electricity to the grid.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -584,7 +584,7 @@
       "id": 11,
       "type": "stat",
       "title": "Total benefit",
-      "description": "Paris time. Monthly estimates spread over calendar days through 2026, then hourly totals. Range includes buckets starting inside it. Imports start 4 Oct 2022. Early self-use is unreliable. Missing samples are excluded. No fixed charges. Bill comparisons only include rows with import data.",
+      "description": "Savings on electricity plus income from selling extra solar power.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -641,7 +641,7 @@
       "id": 12,
       "type": "stat",
       "title": "Without solar",
-      "description": "Paris time. Monthly estimates spread over calendar days through 2026, then hourly totals. Range includes buckets starting inside it. Imports start 4 Oct 2022. Early self-use is unreliable. Missing samples are excluded. No fixed charges. Bill comparisons only include rows with import data.",
+      "description": "What you would have paid if all your electricity came from the grid. Only periods with grid import readings count.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -698,7 +698,7 @@
       "id": 13,
       "type": "stat",
       "title": "Net cost",
-      "description": "Paris time. Monthly estimates spread over calendar days through 2026, then hourly totals. Range includes buckets starting inside it. Imports start 4 Oct 2022. Early self-use is unreliable. Missing samples are excluded. No fixed charges. Bill comparisons only include rows with import data.",
+      "description": "What you paid for grid electricity minus export income. Only periods with grid import readings count.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -755,7 +755,7 @@
       "id": 14,
       "type": "stat",
       "title": "Cost reduction",
-      "description": "Paris time. Monthly estimates spread over calendar days through 2026, then hourly totals. Range includes buckets starting inside it. Imports start 4 Oct 2022. Early self-use is unreliable. Missing samples are excluded. No fixed charges. Bill comparisons only include rows with import data.",
+      "description": "Percentage of your energy costs saved compared with having no solar panels. Only periods with grid import readings count.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -812,7 +812,7 @@
       "id": 15,
       "type": "barchart",
       "title": "Monthly benefits",
-      "description": "Paris time. Monthly estimates spread over calendar days through 2026, then hourly totals. Range includes buckets starting inside it. Imports start 4 Oct 2022. Early self-use is unreliable. Missing samples are excluded. No fixed charges.",
+      "description": "Savings on electricity plus income from selling extra solar power.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -872,7 +872,7 @@
       "id": 16,
       "type": "barchart",
       "title": "Annual benefits",
-      "description": "Paris time. Monthly estimates spread over calendar days through 2026, then hourly totals. Range includes buckets starting inside it. Imports start 4 Oct 2022. Early self-use is unreliable. Missing samples are excluded. No fixed charges.",
+      "description": "Savings on electricity plus income from selling extra solar power.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -932,7 +932,7 @@
       "id": 17,
       "type": "barchart",
       "title": "Energy costs",
-      "description": "Paris time. Monthly estimates spread over calendar days through 2026, then hourly totals. Range includes buckets starting inside it. Imports start 4 Oct 2022. Early self-use is unreliable. Missing samples are excluded. No fixed charges.",
+      "description": "Compare what you would pay without solar with your grid costs minus export income. Only periods with grid import readings count.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -992,7 +992,7 @@
       "id": 18,
       "type": "table",
       "title": "Monthly benefit by year",
-      "description": "Paris time. Monthly estimates spread over calendar days through 2026, then hourly totals. Range includes buckets starting inside it. Imports start 4 Oct 2022. Early self-use is unreliable. Missing samples are excluded. No fixed charges.",
+      "description": "Compare savings plus export income for the same month across years.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -1057,7 +1057,7 @@
           "id": 20,
           "type": "stat",
           "title": "Direct use",
-          "description": "Paris time. Monthly estimates spread over calendar days through 2026, then hourly totals. Range includes buckets starting inside it. Imports start 4 Oct 2022. Early self-use is unreliable. Missing samples are excluded. No fixed charges.",
+          "description": "Solar electricity your home used as it was produced.",
           "datasource": {
             "type": "grafana-postgresql-datasource",
             "uid": "solar-db"
@@ -1114,7 +1114,7 @@
           "id": 21,
           "type": "stat",
           "title": "Exported",
-          "description": "Paris time. Monthly estimates spread over calendar days through 2026, then hourly totals. Range includes buckets starting inside it. Imports start 4 Oct 2022. Early self-use is unreliable. Missing samples are excluded. No fixed charges.",
+          "description": "Extra solar electricity you sent to the grid.",
           "datasource": {
             "type": "grafana-postgresql-datasource",
             "uid": "solar-db"
@@ -1171,7 +1171,7 @@
           "id": 22,
           "type": "stat",
           "title": "Self-consumption",
-          "description": "Paris time. Monthly estimates spread over calendar days through 2026, then hourly totals. Range includes buckets starting inside it. Imports start 4 Oct 2022. Early self-use is unreliable. Missing samples are excluded. No fixed charges.",
+          "description": "Percentage of your solar production used at home.",
           "datasource": {
             "type": "grafana-postgresql-datasource",
             "uid": "solar-db"
@@ -1228,7 +1228,7 @@
           "id": 23,
           "type": "stat",
           "title": "Potential extra savings",
-          "description": "Upper bound if every exported kWh could replace imports at the same rates. Excludes storage costs.",
+          "description": "Maximum extra savings if every exported kWh replaced a grid purchase. This subtracts lost export income and ignores storage costs.",
           "datasource": {
             "type": "grafana-postgresql-datasource",
             "uid": "solar-db"
@@ -1285,7 +1285,7 @@
           "id": 24,
           "type": "barchart",
           "title": "Monthly load shifting potential",
-          "description": "Upper bound if every exported kWh could replace imports at the same rates. Excludes storage costs.",
+          "description": "Maximum extra savings if every exported kWh replaced a grid purchase. This subtracts lost export income and ignores storage costs.",
           "datasource": {
             "type": "grafana-postgresql-datasource",
             "uid": "solar-db"
@@ -1332,7 +1332,7 @@
           "id": 25,
           "type": "barchart",
           "title": "Benefit by Paris hour · since 2027",
-          "description": "Upper bound if every exported kWh could replace imports at the same rates. Excludes storage costs.",
+          "description": "Totals by hour of the day. Benefit includes savings and export income. Maximum extra savings if every exported kWh replaced a grid purchase. This subtracts lost export income and ignores storage costs.",
           "datasource": {
             "type": "grafana-postgresql-datasource",
             "uid": "solar-db"
@@ -1379,7 +1379,7 @@
           "id": 26,
           "type": "barchart",
           "title": "Monthly self-consumption",
-          "description": "Paris time. Monthly estimates spread over calendar days through 2026, then hourly totals. Range includes buckets starting inside it. Imports start 4 Oct 2022. Early self-use is unreliable. Missing samples are excluded. No fixed charges.",
+          "description": "Percentage of your solar production used at home.",
           "datasource": {
             "type": "grafana-postgresql-datasource",
             "uid": "solar-db"
@@ -1441,7 +1441,7 @@
           "id": 28,
           "type": "table",
           "title": "Selected period · financial report",
-          "description": "Paris time. Monthly estimates spread over calendar days through 2026, then hourly totals. Range includes buckets starting inside it. Imports start 4 Oct 2022. Early self-use is unreliable. Missing samples are excluded. No fixed charges. Running total starts at the selected range.",
+          "description": "Benefit is savings plus export income. The running total starts at the beginning of the selected period.",
           "datasource": {
             "type": "grafana-postgresql-datasource",
             "uid": "solar-db"
@@ -1554,7 +1554,7 @@
           "id": 29,
           "type": "table",
           "title": "Tariff history · €/kWh",
-          "description": "Edit collector/tariffs.csv and recreate the collector.",
+          "description": "Each price applies from the date shown. To update prices, edit collector/tariffs.csv and recreate the collector.",
           "datasource": {
             "type": "grafana-postgresql-datasource",
             "uid": "solar-db"
@@ -1594,7 +1594,7 @@
           "id": 30,
           "type": "table",
           "title": "Linky reconciliation · cumulative kWh",
-          "description": "Assumes the same starting index. Readings are compared at local midnight. No adjustment to revenue.",
+          "description": "Difference is Enphase exports minus Linky exports at midnight in Paris. Both meters must start at the same value. Revenue stays unchanged.",
           "datasource": {
             "type": "grafana-postgresql-datasource",
             "uid": "solar-db"
@@ -1654,7 +1654,7 @@
       "targetBlank": false
     }
   ],
-  "description": "Paris time. Monthly estimates spread over calendar days through 2026, then hourly totals. Range includes buckets starting inside it. Imports start 4 Oct 2022. Early self-use is unreliable. Missing samples are excluded. No fixed charges.",
+  "description": "All times are in Paris time. Through 2026, monthly totals are split evenly across days and prices are estimates unless confirmed. From 2027, totals use hourly readings. Only days or hours starting in the selected range count. Missing readings and fixed fees are excluded. Grid import readings began on 4 October 2022. Earlier estimates of solar use at home are unreliable.",
   "templating": {
     "list": [
       {

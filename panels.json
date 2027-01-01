@@ -16,7 +16,7 @@
       "id": 1,
       "type": "stat",
       "title": "P01 · live",
-      "description": "Power as % of median across fresh peers. Comparison pauses below 240 W site or 30 W median. Reports expire after 30 minutes.",
+      "description": "100% means this panel matches the median output of panels that reported in the last 30 minutes. Comparison pauses below 240 W total or 30 W median.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -102,7 +102,7 @@
       "id": 2,
       "type": "stat",
       "title": "P02 · live",
-      "description": "Power as % of median across fresh peers. Comparison pauses below 240 W site or 30 W median. Reports expire after 30 minutes.",
+      "description": "100% means this panel matches the median output of panels that reported in the last 30 minutes. Comparison pauses below 240 W total or 30 W median.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -188,7 +188,7 @@
       "id": 3,
       "type": "stat",
       "title": "P03 · live",
-      "description": "Power as % of median across fresh peers. Comparison pauses below 240 W site or 30 W median. Reports expire after 30 minutes.",
+      "description": "100% means this panel matches the median output of panels that reported in the last 30 minutes. Comparison pauses below 240 W total or 30 W median.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -274,7 +274,7 @@
       "id": 4,
       "type": "stat",
       "title": "P04 · live",
-      "description": "Power as % of median across fresh peers. Comparison pauses below 240 W site or 30 W median. Reports expire after 30 minutes.",
+      "description": "100% means this panel matches the median output of panels that reported in the last 30 minutes. Comparison pauses below 240 W total or 30 W median.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -360,7 +360,7 @@
       "id": 5,
       "type": "stat",
       "title": "P05 · live",
-      "description": "Power as % of median across fresh peers. Comparison pauses below 240 W site or 30 W median. Reports expire after 30 minutes.",
+      "description": "100% means this panel matches the median output of panels that reported in the last 30 minutes. Comparison pauses below 240 W total or 30 W median.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -446,7 +446,7 @@
       "id": 6,
       "type": "stat",
       "title": "P06 · live",
-      "description": "Power as % of median across fresh peers. Comparison pauses below 240 W site or 30 W median. Reports expire after 30 minutes.",
+      "description": "100% means this panel matches the median output of panels that reported in the last 30 minutes. Comparison pauses below 240 W total or 30 W median.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -532,7 +532,7 @@
       "id": 7,
       "type": "stat",
       "title": "P07 · live",
-      "description": "Power as % of median across fresh peers. Comparison pauses below 240 W site or 30 W median. Reports expire after 30 minutes.",
+      "description": "100% means this panel matches the median output of panels that reported in the last 30 minutes. Comparison pauses below 240 W total or 30 W median.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -618,7 +618,7 @@
       "id": 8,
       "type": "stat",
       "title": "P08 · live",
-      "description": "Power as % of median across fresh peers. Comparison pauses below 240 W site or 30 W median. Reports expire after 30 minutes.",
+      "description": "100% means this panel matches the median output of panels that reported in the last 30 minutes. Comparison pauses below 240 W total or 30 W median.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -704,7 +704,7 @@
       "id": 9,
       "type": "table",
       "title": "Inverter reports · latest snapshot",
-      "description": "Current values expire after 30 minutes. Last W and raw counters can be stale. Missing electrical fields depend on gateway support. Raw counters are informational.",
+      "description": "Live readings disappear after 30 minutes. Last W and counters can show older readings. Your gateway may leave some fields blank.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -744,7 +744,7 @@
       "id": 10,
       "type": "timeseries",
       "title": "Last reported power by serial",
-      "description": "One point per inverter report at its original time. Gaps over 30 minutes are disconnected.",
+      "description": "Each point marks when the inverter reported. A break in the line means reports were more than 30 minutes apart.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -807,7 +807,7 @@
       "id": 11,
       "type": "timeseries",
       "title": "Estimated daily production by inverter",
-      "description": "Uses consecutive timestamped reports up to 30 minutes apart. Excludes collector gaps over three minutes.",
+      "description": "Estimates energy between inverter reports up to 30 minutes apart. Skips gaps longer than 3 minutes in data collection.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -870,7 +870,7 @@
       "id": 12,
       "type": "timeseries",
       "title": "Daily yield relative to median",
-      "description": "100% is the median. Different orientations, shading and missing reports can explain a low result.",
+      "description": "100% matches the median panel output for that day. Shade, panel direction or missing readings can lower the score.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -933,7 +933,7 @@
       "id": 13,
       "type": "timeseries",
       "title": "Inverter temperatures · where available",
-      "description": "One point per inverter report at its original time. Gaps over 30 minutes are disconnected.",
+      "description": "Each point marks when the inverter reported. A break in the line means reports were more than 30 minutes apart.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"

@@ -16,7 +16,7 @@
       "id": 1,
       "type": "stat",
       "title": "Solar · selected range",
-      "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
+      "description": "Electricity your panels produced. Estimates skip gaps longer than 3 minutes. Blank means no data.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -73,7 +73,7 @@
       "id": 2,
       "type": "stat",
       "title": "Home · selected range",
-      "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
+      "description": "Electricity your home used from solar and the grid. Estimates skip gaps longer than 3 minutes. Blank means no data.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -130,7 +130,7 @@
       "id": 3,
       "type": "stat",
       "title": "Direct · selected range",
-      "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
+      "description": "Solar electricity your home used as it was produced. Estimates skip gaps longer than 3 minutes. Blank means no data.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -187,7 +187,7 @@
       "id": 4,
       "type": "stat",
       "title": "Import · selected range",
-      "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
+      "description": "Electricity you bought from the grid. Estimates skip gaps longer than 3 minutes. Blank means no data.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -244,7 +244,7 @@
       "id": 5,
       "type": "stat",
       "title": "Export · selected range",
-      "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
+      "description": "Extra solar electricity you sent to the grid. Estimates skip gaps longer than 3 minutes. Blank means no data.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -301,7 +301,7 @@
       "id": 6,
       "type": "stat",
       "title": "Coverage · selected range",
-      "description": "Measured share of elapsed time. Gaps over three minutes are excluded.",
+      "description": "Percentage of the selected time with readings. Gaps longer than 3 minutes count as missing.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -358,7 +358,7 @@
       "id": 7,
       "type": "timeseries",
       "title": "Where production went",
-      "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
+      "description": "Solar power used at home (Direct) or sent to the grid (Export). Estimates skip gaps longer than 3 minutes.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -451,7 +451,7 @@
       "id": 8,
       "type": "timeseries",
       "title": "What powered the home",
-      "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
+      "description": "Electricity from your panels (Direct) or the grid (Import). Estimates skip gaps longer than 3 minutes.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -544,7 +544,7 @@
       "id": 9,
       "type": "timeseries",
       "title": "Solar use and independence",
-      "description": "",
+      "description": "Self-consumption is the share of solar production you used. Independence is the share of home use covered by solar.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -637,7 +637,7 @@
       "id": 10,
       "type": "timeseries",
       "title": "Production versus previous calendar period",
-      "description": "Previous calendar bucket in this range. The first and last may be partial.",
+      "description": "Compares each day, month or year with the one before it. Only dates in the selected range count.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -715,7 +715,7 @@
       "id": 11,
       "type": "timeseries",
       "title": "Daily time with surplus",
-      "description": "Thresholds overlap. Time may be discontinuous.",
+      "description": "Adds up time above each export level, including separate bursts. An hour at 2 kW counts toward all three levels.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -777,7 +777,7 @@
       "id": 12,
       "type": "barchart",
       "title": "Typical surplus by hour · Paris",
-      "description": "",
+      "description": "Average power sent to the grid at each hour of the day. Higher bars mean more spare solar power.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -834,7 +834,7 @@
       "id": 13,
       "type": "table",
       "title": "Best one-hour start times · 1 kW appliance",
-      "description": "Models adding 1 kW for one hour, capped at measured surplus. Requires 95% coverage of each hour.",
+      "description": "Ranks start times by how much spare solar power could run a 1 kW appliance for an hour. Requires 57 minutes of readings per hour.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -874,7 +874,7 @@
       "id": 14,
       "type": "timeseries",
       "title": "Data coverage by day",
-      "description": "Time-weighted estimates. Gaps over three minutes are excluded. Blank means no measurements.",
+      "description": "Percentage of the selected time with readings. Gaps longer than 3 minutes count as missing.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -937,7 +937,7 @@
       "id": 15,
       "type": "table",
       "title": "Solar · hourly mean watts by day",
-      "description": "Paris hours. Latest 90 observed days. Repeated autumn hours are combined.",
+      "description": "Each cell shows average power for one hour in Paris time. Shows the last 90 days with data and combines repeated hours when clocks go back.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
@@ -1022,7 +1022,7 @@
       "id": 16,
       "type": "table",
       "title": "Home · hourly mean watts by day",
-      "description": "Paris hours. Latest 90 observed days. Repeated autumn hours are combined.",
+      "description": "Each cell shows average power for one hour in Paris time. Shows the last 90 days with data and combines repeated hours when clocks go back.",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "solar-db"
